@@ -1,0 +1,6 @@
+# Claude Code kisisel ayarlari (mutlak makine yollari icerir)
+.claude/
+
+# OS
+Thumbs.db
+.DS_Store

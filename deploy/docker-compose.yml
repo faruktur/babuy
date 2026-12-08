@@ -43,6 +43,45 @@ services:
       retries: 3
       start_period: 10s
 
+  timescaledb:
+    image: timescale/timescaledb:2.22.1-pg17
+    container_name: timescaledb
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: measurements
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - timescale-data:/var/lib/postgresql/data
+      # Runs only on an empty volume.
+      - ../db/001-init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d measurements"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  measurement-consumer:
+    build:
+      context: ../src/services/measurement-consumer
+    container_name: measurement-consumer
+    environment:
+      Kafka__BootstrapServers: kafka:9092
+      ConnectionStrings__Measurements: Host=timescaledb;Database=measurements;Username=postgres;Password=postgres
+      Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
+      Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
+      OTEL_METRIC_EXPORT_INTERVAL: 15000
+    depends_on:
+      kafka:
+        condition: service_started
+      # The schema has to exist before the first insert.
+      timescaledb:
+        condition: service_healthy
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_started
+
   prometheus:
     image: prom/prometheus:v3.5.0
     container_name: prometheus
@@ -79,3 +118,4 @@ services:
 
 volumes:
   kafka-data:
+  timescale-data:

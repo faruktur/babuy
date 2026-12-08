@@ -1,5 +1,6 @@
 using Confluent.Kafka;
 using IngestApi.Features;
+using OpenTelemetry.Exporter;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
@@ -7,7 +8,6 @@ using OpenTelemetry.Resources;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddHealthChecks();
-
 var producerConfig = new ProducerConfig
 {
     BootstrapServers = builder.Configuration["Kafka:BootstrapServers"] ?? "localhost:29092",
@@ -19,22 +19,36 @@ builder.Services.AddSingleton<IProducer<string, string>>(
     _ => new ProducerBuilder<string, string>(producerConfig).Build());
 builder.Services.AddSingleton<MeasurementPublisher>();
 
-// Only wired up when an OTLP target is configured, so tests and local runs without the
-// observability stack push nothing.
-if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"]))
+// The OTLP exporter ignores the signal-specific OTEL_EXPORTER_OTLP_*_ENDPOINT variables,
+// so each endpoint is set here. Absent config means no telemetry: tests push nothing.
+var metricsEndpoint = builder.Configuration["Otlp:MetricsEndpoint"];
+var logsEndpoint = builder.Configuration["Otlp:LogsEndpoint"];
+
+if (metricsEndpoint is not null)
 {
     builder.Services.AddOpenTelemetry()
         .ConfigureResource(resource => resource.AddService("ingest-api"))
         .WithMetrics(metrics => metrics
             .AddAspNetCoreInstrumentation()
             .AddMeter(MeasurementPublisher.MeterName)
-            .AddOtlpExporter());
+            .AddOtlpExporter(otlp =>
+            {
+                otlp.Endpoint = new Uri(metricsEndpoint);
+                otlp.Protocol = OtlpExportProtocol.HttpProtobuf;
+            }));
+}
 
+if (logsEndpoint is not null)
+{
     builder.Logging.AddOpenTelemetry(logging =>
     {
         logging.IncludeFormattedMessage = true;
         logging.IncludeScopes = true;
-        logging.AddOtlpExporter();
+        logging.AddOtlpExporter(otlp =>
+        {
+            otlp.Endpoint = new Uri(logsEndpoint);
+            otlp.Protocol = OtlpExportProtocol.HttpProtobuf;
+        });
     });
 }
 

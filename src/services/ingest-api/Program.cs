@@ -1,5 +1,8 @@
 using Confluent.Kafka;
 using IngestApi.Features;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +18,25 @@ var producerConfig = new ProducerConfig
 builder.Services.AddSingleton<IProducer<string, string>>(
     _ => new ProducerBuilder<string, string>(producerConfig).Build());
 builder.Services.AddSingleton<MeasurementPublisher>();
+
+// Only wired up when an OTLP target is configured, so tests and local runs without the
+// observability stack push nothing.
+if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_METRICS_ENDPOINT"]))
+{
+    builder.Services.AddOpenTelemetry()
+        .ConfigureResource(resource => resource.AddService("ingest-api"))
+        .WithMetrics(metrics => metrics
+            .AddAspNetCoreInstrumentation()
+            .AddMeter(MeasurementPublisher.MeterName)
+            .AddOtlpExporter());
+
+    builder.Logging.AddOpenTelemetry(logging =>
+    {
+        logging.IncludeFormattedMessage = true;
+        logging.IncludeScopes = true;
+        logging.AddOtlpExporter();
+    });
+}
 
 var app = builder.Build();
 

@@ -50,7 +50,9 @@ Docker / Docker Compose · Kubernetes · Prometheus + Grafana · GitHub
 ## Klasör Düzeni
 
 ```
-ingest-api/   .NET ingest servisi
+src/
+ services/
+  ingest-api/   .NET ingest servisi
 stream/       Java + Kafka Streams uygulaması (alarm üretimi)
 web/          Angular arayüz
 db/           şema ve migration'lar
@@ -61,7 +63,7 @@ docs/         dokümantasyon
   adr/            mimari kararlar
 ```
 
-
 ## Ek ayarlar
-'./claude/calisma-kararlar.md' dosyasını her oturumda yükle. 
+
+'./claude/calisma-kararlar.md' dosyasını her oturumda yükle.
 bu dosya benim genel takip ve değişken kuralları tanımladığım yer.

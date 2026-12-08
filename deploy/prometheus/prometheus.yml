@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 15s
+
+# Nothing to scrape: the app pushes metrics over OTLP.
+scrape_configs: []
+
+storage:
+  tsdb:
+    # OTLP pushes can arrive slightly out of order.
+    out_of_order_time_window: 30m

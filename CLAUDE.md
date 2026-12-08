@@ -60,3 +60,8 @@ docs/         dokümantasyon
   gereksinimler.md  FR / NFR
   adr/            mimari kararlar
 ```
+
+
+## Ek ayarlar
+'./claude/calisma-kararlar.md' dosyasını her oturumda yükle. 
+bu dosya benim genel takip ve değişken kuralları tanımladığım yer.

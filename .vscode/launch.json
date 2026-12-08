@@ -1,0 +1,37 @@
+{
+  // Attaches to a container started with deploy/docker-compose.debug.yml.
+  // If processName does not resolve, swap it for "processId": "${command:pickRemoteProcess}".
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Attach: ingest-api",
+      "type": "coreclr",
+      "request": "attach",
+      "processName": "IngestApi",
+      "pipeTransport": {
+        "pipeProgram": "docker",
+        "pipeArgs": ["exec", "-i", "ingest-api"],
+        "debuggerPath": "/vsdbg/vsdbg",
+        "pipeCwd": "${workspaceFolder}",
+        "quoteArgs": false
+      },
+      "sourceFileMap": { "/src": "${workspaceFolder}/src/services/ingest-api" },
+      "justMyCode": true
+    },
+    {
+      "name": "Attach: measurement-consumer",
+      "type": "coreclr",
+      "request": "attach",
+      "processName": "MeasurementConsumer",
+      "pipeTransport": {
+        "pipeProgram": "docker",
+        "pipeArgs": ["exec", "-i", "measurement-consumer"],
+        "debuggerPath": "/vsdbg/vsdbg",
+        "pipeCwd": "${workspaceFolder}",
+        "quoteArgs": false
+      },
+      "sourceFileMap": { "/src": "${workspaceFolder}/src/services/measurement-consumer" },
+      "justMyCode": true
+    }
+  ]
+}

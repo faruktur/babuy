@@ -1,0 +1,13 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "measurements",
+      "Group": "Local",
+      "Host": "timescaledb",
+      "Port": 5432,
+      "MaintenanceDB": "measurements",
+      "Username": "postgres",
+      "SSLMode": "prefer"
+    }
+  }
+}

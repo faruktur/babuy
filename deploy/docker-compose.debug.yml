@@ -1,0 +1,20 @@
+# Debug override. Start with:
+#   docker compose -f docker-compose.yml -f docker-compose.debug.yml up -d --build
+# Then attach from VS Code (.vscode/launch.json). Plain `docker compose up` stays unaffected.
+services:
+  ingest-api:
+    build:
+      target: debug
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      # Debug symbols are only in the Debug build the debug stage runs.
+      DOTNET_USE_POLLING_FILE_WATCHER: "true"
+    healthcheck:
+      # dotnet run compiles first, so the first probe comes much later.
+      start_period: 120s
+
+  measurement-consumer:
+    build:
+      target: debug
+    environment:
+      DOTNET_ENVIRONMENT: Development

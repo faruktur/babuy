@@ -26,3 +26,6 @@ app.MapHealthChecks("/health/ready");
 app.MapIngestEndpoints();
 
 app.Run();
+
+// WebApplicationFactory needs a public Program; top-level statements make it internal.
+public partial class Program;

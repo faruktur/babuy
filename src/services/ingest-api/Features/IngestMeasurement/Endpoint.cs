@@ -15,6 +15,7 @@ public static class IngestEndpoints
         MeasurementPublisher publisher,
         CancellationToken ct)
     {
+
         var errors = measurement.Validate().ToArray();
 
         if (errors.Length > 0)

@@ -22,7 +22,7 @@
       "name": "Attach: measurement-consumer",
       "type": "coreclr",
       "request": "attach",
-      "processName": "MeasurementConsumer",
+      "processName": "MeasurementCons",
       "pipeTransport": {
         "pipeProgram": "docker",
         "pipeArgs": ["exec", "-i", "measurement-consumer"],
@@ -32,6 +32,30 @@
       },
       "sourceFileMap": { "/src": "${workspaceFolder}/src/services/measurement-consumer" },
       "justMyCode": true
+    },
+    {
+      "name": "Attach: alarm-consumer",
+      "type": "coreclr",
+      "request": "attach",
+      "processId": "${command:pickRemoteProcess}",
+      "pipeTransport": {
+        "pipeProgram": "docker",
+        "pipeArgs": ["exec", "-i", "alarm-consumer"],
+        "debuggerPath": "/vsdbg/vsdbg",
+        "pipeCwd": "${workspaceFolder}",
+        "quoteArgs": false
+      },
+      "sourceFileMap": { "/src": "${workspaceFolder}/src/services/alarm-consumer" },
+      "justMyCode": true
+    },
+    {
+      // Needs the Java extension pack; attaches over the port the JVM opens, not through docker exec.
+      "name": "Attach: alarm-stream",
+      "type": "java",
+      "request": "attach",
+      "hostName": "localhost",
+      "port": 5005,
+      "projectName": "alarm-stream"
     }
   ]
 }

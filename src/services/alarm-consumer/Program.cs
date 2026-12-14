@@ -1,0 +1,60 @@
+using Confluent.Kafka;
+using AlarmConsumer.Features;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+
+var builder = Host.CreateApplicationBuilder(args);
+
+builder.Services.AddNpgsqlDataSource(
+    builder.Configuration.GetConnectionString("Measurements")
+    ?? "Host=localhost;Port=5432;Database=measurements;Username=postgres;Password=postgres");
+
+var consumerConfig = new ConsumerConfig
+{
+    BootstrapServers = builder.Configuration["Kafka:BootstrapServers"] ?? "localhost:29092",
+    GroupId = "alarm-store",
+    AutoOffsetReset = AutoOffsetReset.Earliest,
+    // Committed by hand once the row is written; see ConsumerWorker.
+    EnableAutoCommit = false
+};
+
+builder.Services.AddSingleton<IConsumer<string, string>>(
+    _ => new ConsumerBuilder<string, string>(consumerConfig).Build());
+builder.Services.AddSingleton<AlarmStore>();
+builder.Services.AddHostedService<ConsumerWorker>();
+
+// The OTLP exporter ignores the signal-specific OTEL_EXPORTER_OTLP_*_ENDPOINT variables,
+// so each endpoint is set here. Absent config means no telemetry.
+var metricsEndpoint = builder.Configuration["Otlp:MetricsEndpoint"];
+var logsEndpoint = builder.Configuration["Otlp:LogsEndpoint"];
+
+if (metricsEndpoint is not null)
+{
+    builder.Services.AddOpenTelemetry()
+        .ConfigureResource(resource => resource.AddService("alarm-consumer"))
+        .WithMetrics(metrics => metrics
+            .AddMeter(AlarmStore.MeterName)
+            .AddOtlpExporter(otlp =>
+            {
+                otlp.Endpoint = new Uri(metricsEndpoint);
+                otlp.Protocol = OtlpExportProtocol.HttpProtobuf;
+            }));
+}
+
+if (logsEndpoint is not null)
+{
+    builder.Logging.AddOpenTelemetry(logging =>
+    {
+        logging.IncludeFormattedMessage = true;
+        logging.IncludeScopes = true;
+        logging.AddOtlpExporter(otlp =>
+        {
+            otlp.Endpoint = new Uri(logsEndpoint);
+            otlp.Protocol = OtlpExportProtocol.HttpProtobuf;
+        });
+    });
+}
+
+builder.Build().Run();

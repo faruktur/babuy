@@ -18,3 +18,16 @@ services:
       target: debug
     environment:
       DOTNET_ENVIRONMENT: Development
+
+  alarm-consumer:
+    build:
+      target: debug
+    environment:
+      DOTNET_ENVIRONMENT: Development
+
+  # Java has no debug stage: the JVM opens the debug port itself, on the normal image.
+  alarm-stream:
+    environment:
+      JAVA_TOOL_OPTIONS: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
+    ports:
+      - "5005:5005"

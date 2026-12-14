@@ -10,3 +10,6 @@ bin/
 obj/
 tasks/
 .vs/
+_local_files/
+# Java
+target/

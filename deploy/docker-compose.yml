@@ -55,6 +55,7 @@ services:
       - timescale-data:/var/lib/postgresql/data
       # Runs only on an empty volume.
       - ../db/001-init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+      - ../db/002-alarms.sql:/docker-entrypoint-initdb.d/002-alarms.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d measurements"]
       interval: 10s
@@ -65,6 +66,41 @@ services:
     build:
       context: ../src/services/measurement-consumer
     container_name: measurement-consumer
+    environment:
+      Kafka__BootstrapServers: kafka:9092
+      ConnectionStrings__Measurements: Host=timescaledb;Database=measurements;Username=postgres;Password=postgres
+      Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
+      Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
+      OTEL_METRIC_EXPORT_INTERVAL: 15000
+    depends_on:
+      kafka:
+        condition: service_started
+      # The schema has to exist before the first insert.
+      timescaledb:
+        condition: service_healthy
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_started
+
+  # Reads measurements, applies the alarm rules, writes alarms.
+  alarm-stream:
+    build:
+      context: ../src/stream
+    container_name: alarm-stream
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      INPUT_TOPIC: vehicle-measurements
+      OUTPUT_TOPIC: vehicle-alarms
+      SPEED_LIMIT: "120"
+    depends_on:
+      - kafka
+
+  # Second consumer group on vehicle-alarms: this one only writes rows.
+  alarm-consumer:
+    build:
+      context: ../src/services/alarm-consumer
+    container_name: alarm-consumer
     environment:
       Kafka__BootstrapServers: kafka:9092
       ConnectionStrings__Measurements: Host=timescaledb;Database=measurements;Username=postgres;Password=postgres

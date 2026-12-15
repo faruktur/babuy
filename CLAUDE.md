@@ -67,3 +67,5 @@ docs/         dokümantasyon
 
 './claude/calisma-kararlar.md' dosyasını her oturumda yükle.
 bu dosya benim genel takip ve değişken kuralları tanımladığım yer.
+
+TDD ile alakalı kuralların hepsi devredışı.

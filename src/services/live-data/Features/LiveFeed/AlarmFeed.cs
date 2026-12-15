@@ -1,0 +1,56 @@
+using System.Text.Json;
+using Confluent.Kafka;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace LiveData.Features;
+
+// Second group on the second topic, same rules as MeasurementFeed: its own group id, starts
+// at the tip, commits nothing.
+public sealed class AlarmFeed(
+    [FromKeyedServices(AlarmFeed.ConsumerKey)] IConsumer<string, string> consumer,
+    SubscriptionRegistry registry,
+    ILogger<AlarmFeed> logger) : BackgroundService
+{
+    public const string ConsumerKey = "alarms";
+
+    private const string Topic = "vehicle-alarms";
+
+    // Consume blocks the thread, which would hold up host startup on the caller's thread.
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.Run(() => ConsumeLoop(stoppingToken), stoppingToken);
+
+    private void ConsumeLoop(CancellationToken ct)
+    {
+        consumer.Subscribe(Topic);
+
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var result = consumer.Consume(ct);
+
+                try
+                {
+                    // The topic's JSON matches AlarmItem field for field.
+                    var item = JsonSerializer.Deserialize<AlarmItem>(
+                        result.Message.Value, JsonSerializerOptions.Web)!;
+
+                    registry.Publish(item);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // shortcut: logged and skipped, as on the measurement feed.
+                    logger.LogError(ex, "Alarm at offset {Offset} skipped.", result.Offset.Value);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutting down.
+        }
+        finally
+        {
+            consumer.Close();
+        }
+    }
+}

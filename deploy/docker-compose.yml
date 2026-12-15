@@ -56,6 +56,7 @@ services:
       # Runs only on an empty volume.
       - ../db/001-init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
       - ../db/002-alarms.sql:/docker-entrypoint-initdb.d/002-alarms.sql:ro
+      - ../db/003-vehicle-last-position.sql:/docker-entrypoint-initdb.d/003-vehicle-last-position.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d measurements"]
       interval: 10s
@@ -117,6 +118,37 @@ services:
         condition: service_started
       loki:
         condition: service_started
+
+  # Distribution layer: WebSocket subscriptions, snapshot from the read models, deltas from
+  # Kafka. Clients connect here directly.
+  live-data:
+    build:
+      context: ../src/services/live-data
+    container_name: live-data
+    ports:
+      - "8082:8080"
+    environment:
+      Kafka__BootstrapServers: kafka:9092
+      ConnectionStrings__Measurements: Host=timescaledb;Database=measurements;Username=postgres;Password=postgres
+      Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
+      Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
+      OTEL_METRIC_EXPORT_INTERVAL: 15000
+    depends_on:
+      kafka:
+        condition: service_started
+      # The read models have to exist before the first snapshot.
+      timescaledb:
+        condition: service_healthy
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/live"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
 
   # Local database browser.
   pgadmin:

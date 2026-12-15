@@ -1,0 +1,83 @@
+using Confluent.Kafka;
+using LiveData.Features;
+using OpenTelemetry.Exporter;
+using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddHealthChecks();
+
+builder.Services.AddNpgsqlDataSource(
+    builder.Configuration.GetConnectionString("Measurements")
+    ?? "Host=localhost;Port=5432;Database=measurements;Username=postgres;Password=postgres");
+
+// Each feed gets its own group, named after the process: this instance reads every partition
+// of its topic, starts at the tip and never commits, so a restart replays nothing to clients.
+var instanceId = Guid.NewGuid().ToString("n");
+
+ConsumerConfig FeedConfig(string feed) => new()
+{
+    BootstrapServers = builder.Configuration["Kafka:BootstrapServers"] ?? "localhost:29092",
+    GroupId = $"live-data-{feed}-{instanceId}",
+    AutoOffsetReset = AutoOffsetReset.Latest,
+    EnableAutoCommit = false
+};
+
+foreach (var feed in new[] { MeasurementFeed.ConsumerKey, AlarmFeed.ConsumerKey })
+{
+    builder.Services.AddKeyedSingleton<IConsumer<string, string>>(
+        feed, (_, key) => new ConsumerBuilder<string, string>(FeedConfig((string)key!)).Build());
+}
+
+builder.Services.AddSingleton<SubscriptionRegistry>();
+builder.Services.AddSingleton<PositionSnapshot>();
+builder.Services.AddSingleton<AlarmSnapshot>();
+builder.Services.AddSingleton<WebSocketHandler>();
+builder.Services.AddHostedService<MeasurementFeed>();
+builder.Services.AddHostedService<AlarmFeed>();
+
+// The OTLP exporter ignores the signal-specific OTEL_EXPORTER_OTLP_*_ENDPOINT variables,
+// so each endpoint is set here. Absent config means no telemetry.
+var metricsEndpoint = builder.Configuration["Otlp:MetricsEndpoint"];
+var logsEndpoint = builder.Configuration["Otlp:LogsEndpoint"];
+
+if (metricsEndpoint is not null)
+{
+    builder.Services.AddOpenTelemetry()
+        .ConfigureResource(resource => resource.AddService("live-data"))
+        .WithMetrics(metrics => metrics
+            .AddAspNetCoreInstrumentation()
+            .AddOtlpExporter(otlp =>
+            {
+                otlp.Endpoint = new Uri(metricsEndpoint);
+                otlp.Protocol = OtlpExportProtocol.HttpProtobuf;
+            }));
+}
+
+if (logsEndpoint is not null)
+{
+    builder.Logging.AddOpenTelemetry(logging =>
+    {
+        logging.IncludeFormattedMessage = true;
+        logging.IncludeScopes = true;
+        logging.AddOtlpExporter(otlp =>
+        {
+            otlp.Endpoint = new Uri(logsEndpoint);
+            otlp.Protocol = OtlpExportProtocol.HttpProtobuf;
+        });
+    });
+}
+
+var app = builder.Build();
+
+// Liveness: process is up. Readiness: ready to take traffic.
+// Both are static for now, as on ingest-api.
+app.MapHealthChecks("/health/live");
+app.MapHealthChecks("/health/ready");
+
+app.UseWebSockets();
+app.Map("/live", (HttpContext context, WebSocketHandler handler) => handler.HandleAsync(context));
+
+app.Run();

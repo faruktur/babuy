@@ -25,6 +25,15 @@ services:
     environment:
       DOTNET_ENVIRONMENT: Development
 
+  live-data:
+    build:
+      target: debug
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+    healthcheck:
+      # dotnet run compiles first, so the first probe comes much later.
+      start_period: 120s
+
   # Java has no debug stage: the JVM opens the debug port itself, on the normal image.
   alarm-stream:
     environment:

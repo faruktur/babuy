@@ -1,0 +1,58 @@
+using System.Text.Json;
+using Confluent.Kafka;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace LiveData.Features;
+
+// Own consumer group, generated at startup: this instance reads every partition, so matching
+// can happen in memory with no routing between instances. Nothing is committed.
+public sealed class MeasurementFeed(
+    [FromKeyedServices(MeasurementFeed.ConsumerKey)] IConsumer<string, string> consumer,
+    SubscriptionRegistry registry,
+    ILogger<MeasurementFeed> logger) : BackgroundService
+{
+    public const string ConsumerKey = "measurements";
+
+    private const string Topic = "vehicle-measurements";
+
+    // Consume blocks the thread, which would hold up host startup on the caller's thread.
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.Run(() => ConsumeLoop(stoppingToken), stoppingToken);
+
+    private void ConsumeLoop(CancellationToken ct)
+    {
+        consumer.Subscribe(Topic);
+
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                var result = consumer.Consume(ct);
+
+                try
+                {
+                    // The topic's JSON matches PositionItem field for field, so there is
+                    // nothing to map.
+                    var item = JsonSerializer.Deserialize<PositionItem>(
+                        result.Message.Value, JsonSerializerOptions.Web)!;
+
+                    registry.Publish(item);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    // shortcut: logged and skipped. There is no replay on the live path; the
+                    // vehicle's next measurement carries it forward.
+                    logger.LogError(ex, "Measurement at offset {Offset} skipped.", result.Offset.Value);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Shutting down.
+        }
+        finally
+        {
+            consumer.Close();
+        }
+    }
+}

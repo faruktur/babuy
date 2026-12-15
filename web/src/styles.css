@@ -1,0 +1,9 @@
+@import 'primeicons/primeicons.css';
+/* Leaflet ships its own stylesheet; without it the tiles are laid out wrong. */
+@import 'leaflet/dist/leaflet.css';
+
+body {
+  margin: 0;
+  padding: 1rem;
+  font-family: system-ui, sans-serif;
+}

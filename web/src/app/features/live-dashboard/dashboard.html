@@ -1,0 +1,44 @@
+<p-card header="Canlı Konum">
+  <div id="map"></div>
+</p-card>
+
+<div class="tables">
+  <p-card header="Araçlar">
+    <p-table [value]="feed.positions()" dataKey="vehicleId" size="small">
+      <ng-template #header>
+        <tr><th>Araç</th><th>Hız</th><th>Konum</th><th>Zaman</th></tr>
+      </ng-template>
+      <ng-template #body let-row>
+        <tr>
+          <td>{{ row.vehicleId }}</td>
+          <td>{{ row.speed | number: '1.0-1' }} km/s</td>
+          <td>{{ row.lat | number: '1.3-3' }}, {{ row.lon | number: '1.3-3' }}</td>
+          <td>{{ row.measurementTime | date: 'HH:mm:ss' }}</td>
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr><td colspan="4">Henüz veri yok.</td></tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+
+  <p-card header="Alarmlar">
+    <p-table [value]="feed.alarms()" size="small">
+      <ng-template #header>
+        <tr><th>Araç</th><th>Tip</th><th>Değer</th><th>Eşik</th><th>Zaman</th></tr>
+      </ng-template>
+      <ng-template #body let-row>
+        <tr>
+          <td>{{ row.vehicleId }}</td>
+          <td><p-tag severity="danger" [value]="row.type" /></td>
+          <td>{{ row.value | number: '1.0-1' }}</td>
+          <td>{{ row.threshold | number: '1.0-1' }}</td>
+          <td>{{ row.measurementTime | date: 'HH:mm:ss' }}</td>
+        </tr>
+      </ng-template>
+      <ng-template #emptymessage>
+        <tr><td colspan="5">Alarm yok.</td></tr>
+      </ng-template>
+    </p-table>
+  </p-card>
+</div>

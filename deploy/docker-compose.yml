@@ -150,6 +150,36 @@ services:
       retries: 3
       start_period: 10s
 
+  api-gateway:
+    build:
+      context: ../src/services/api-gateway
+    container_name: api-gateway
+    ports:
+      - "8083:8080"
+    environment:
+      # appsettings.json points at localhost for running outside compose.
+      ReverseProxy__Clusters__ingest-api__Destinations__d1__Address: http://ingest-api:8080/
+    depends_on:
+      - ingest-api
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/live"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  # Static bundle only. The browser talks to api-gateway over HTTP and to live-data over
+  # the WebSocket directly, so nothing is proxied here.
+  web:
+    build:
+      context: ../web
+    container_name: web
+    ports:
+      - "4200:80"
+    depends_on:
+      - api-gateway
+      - live-data
+
   # Local database browser.
   pgadmin:
     image: dpage/pgadmin4:9.8

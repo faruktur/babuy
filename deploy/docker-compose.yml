@@ -16,8 +16,40 @@ services:
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # Topics come from kafka-init; a typo in a topic name must fail, not open a new topic.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
     volumes:
       - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 15s
+
+  # Topics as code: partition count and retention are decisions, not Kafka defaults.
+  # Runs once, exits; every Kafka client waits for it to finish.
+  kafka-init:
+    image: apache/kafka:4.0.0
+    container_name: kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    command:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        create() {
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
+            --topic "$$1" --partitions "$$2" --replication-factor 1 --config retention.ms=604800000
+        }
+        # Keyed by vehicle_id, so three partitions keep per-vehicle order while leaving room
+        # for a second consumer instance without a code change.
+        create vehicle-measurements 3
+        create vehicle-measurements-invalid 1
+        create vehicle-alarms 1
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list
 
   ingest-api:
     build:
@@ -33,9 +65,12 @@ services:
       # 60s default leaves a short dashboard window nearly empty.
       OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
-      - kafka
-      - prometheus
-      - loki
+      kafka-init:
+        condition: service_completed_successfully
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/live"]
       interval: 10s
@@ -74,8 +109,8 @@ services:
       Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
       OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
-      kafka:
-        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
       # The schema has to exist before the first insert.
       timescaledb:
         condition: service_healthy
@@ -95,7 +130,8 @@ services:
       OUTPUT_TOPIC: vehicle-alarms
       SPEED_LIMIT: "120"
     depends_on:
-      - kafka
+      kafka-init:
+        condition: service_completed_successfully
 
   # Second consumer group on vehicle-alarms: this one only writes rows.
   alarm-consumer:
@@ -109,8 +145,8 @@ services:
       Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
       OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
-      kafka:
-        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
       # The schema has to exist before the first insert.
       timescaledb:
         condition: service_healthy
@@ -125,6 +161,9 @@ services:
     build:
       context: ../src/services/live-data
     container_name: live-data
+    # The consumer group is named after the host; without this Docker uses the container id and
+    # every recreate would leave a dead group behind.
+    hostname: live-data
     ports:
       - "8082:8080"
     environment:
@@ -134,8 +173,8 @@ services:
       Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
       OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
-      kafka:
-        condition: service_started
+      kafka-init:
+        condition: service_completed_successfully
       # The read models have to exist before the first snapshot.
       timescaledb:
         condition: service_healthy

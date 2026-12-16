@@ -13,3 +13,4 @@ tasks/
 _local_files/
 # Java
 target/
+dependency-reduced-pom.xml

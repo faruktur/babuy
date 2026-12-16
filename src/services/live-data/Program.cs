@@ -13,9 +13,11 @@ builder.Services.AddNpgsqlDataSource(
     builder.Configuration.GetConnectionString("Measurements")
     ?? "Host=localhost;Port=5432;Database=measurements;Username=postgres;Password=postgres");
 
-// Each feed gets its own group, named after the process: this instance reads every partition
+// Each feed gets its own group, named after the host: this instance reads every partition
 // of its topic, starts at the tip and never commits, so a restart replays nothing to clients.
-var instanceId = Guid.NewGuid().ToString("n");
+// The host name keeps a restart in the same group instead of leaving a dead one behind; two
+// instances on one host would split the partitions, so scaling needs an explicit override.
+var instanceId = Environment.MachineName;
 
 ConsumerConfig FeedConfig(string feed) => new()
 {

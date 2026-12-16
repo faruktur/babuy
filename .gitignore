@@ -10,7 +10,9 @@ bin/
 obj/
 tasks/
 .vs/
+coverage.cobertura.xml
 _local_files/
 # Java
 target/
 dependency-reduced-pom.xml
+.vscode/

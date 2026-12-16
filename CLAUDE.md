@@ -58,9 +58,9 @@ web/          Angular arayüz
 db/           şema ve migration'lar
 deploy/       docker-compose, k8s manifestleri
 docs/         dokümantasyon
-  kapasite.md      yük hesabı
-  gereksinimler.md  FR / NFR
-  adr/            mimari kararlar
+  yol-haritasi.md   faz planı (tüm fazlar)
+  Faz<n>/          faz boyunca yazılanlar: adr/, gereksinimler.md, kapasite.md
+    Final/         faz sonu snapshot: ADR/, FR/, NFR/, C4/, sablonlar/
 ```
 
 ## Ek ayarlar

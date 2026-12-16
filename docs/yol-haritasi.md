@@ -65,11 +65,11 @@ sırayla ilerleyeceğini gösteren kaba liste. Mimari doküman seti değildir; p
 
 - [X] **Tarayıcı doğrulaması** — Haritada konum ve listede alarm gerçekten görünüyor mu, gözle doğrula.
 - [X] **Simülasyon scripti** — Elle curl yerine, senaryoyu tekrarlanabilir şekilde atan küçük bir script.
-- [ ] **ADR-002 (ingest kararları)** — Doğrulama, ayrı invalid topic ve awaited produce kararları repoda yok.
+- [X] **ADR-002 (ingest kararları)** — Doğrulama, ayrı invalid topic ve awaited produce kararları repoda yok.
 - [X] **Topic'ler as-code** — Partition ve retention şu an Kafka'nın otomatik oluşumuna bağlı.
 - [X] **Sıfırdan kalkış testi** — Boş volume ile tek komutta ayağa kalkıyor mu, sınanmadı.
 - [X] **Küçük temizlikler** — Ölü config, git'e sızmış build çıktısı, consumer group birikmesi.
-- [ ] **Kesit-1 snapshot dokümanı** — ADR, FR/NFR ve C4 setinin kesit sonunda finale alınması.
+- [X] **Kesit-1 snapshot dokümanı** — ADR, FR/NFR ve C4 setinin kesit sonunda finale alınması.
 
 ### Faz 1 — Mühendislik hattı
 

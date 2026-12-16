@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="src/services/alarm-consumer/AlarmConsumer.csproj" />
+  <Project Path="src/services/api-gateway/ApiGateway.csproj" />
+  <Project Path="src/services/ingest-api-tests/IngestApi.Tests/IngestApi.Tests.csproj" />
+  <Project Path="src/services/ingest-api/IngestApi.csproj" />
+  <Project Path="src/services/live-data/LiveData.csproj" />
+  <Project Path="src/services/measurement-consumer/MeasurementConsumer.csproj" />
+</Solution>

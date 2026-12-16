@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to the same branch makes the previous run pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # shortcut: no path filters, every job runs on every change. Per-job filtering needs an
+  # extra action, and a skipped job never reports a status, which blocks required checks
+  # in branch protection. Revisit when a job gets slow enough to hurt.
+  dotnet:
+    runs-on: ubuntu-latest
+    # Testcontainers starts a real Kafka broker; cap it so a hung container cannot run for hours.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+      # Builds all six projects and runs the test project in one command.
+      # NU1903 as an error: a dependency with a known vulnerability fails the build.
+      # Free only because the repo is clean today; drop it rather than muting a real finding.
+      - run: dotnet test babuy.slnx -p:WarningsAsErrors=NU1903
+
+  java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      # verify, not test: it also runs the shade plugin the image's java -jar depends on.
+      - run: mvn -B verify
+        working-directory: src/stream
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      # No ng test step: the project has no spec files, so there is nothing to run.
+      - run: npm run build
+        working-directory: web

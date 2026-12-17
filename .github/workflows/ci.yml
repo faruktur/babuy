@@ -98,3 +98,16 @@ jobs:
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
           docker push ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:${{ github.sha }}
+
+  # The single check branch protection requires. Matrix jobs report names like
+  # "images (web, web)", so naming them in branch protection breaks whenever the matrix
+  # changes, and a required check that never reports blocks every PR forever.
+  ci-ok:
+    if: always()
+    needs: [dotnet, java, web, images]
+    runs-on: ubuntu-latest
+    steps:
+      # Without this, a failed dependency leaves this job skipped, and GitHub counts a
+      # skipped required check as passing.
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

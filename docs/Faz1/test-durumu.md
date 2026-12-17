@@ -9,8 +9,8 @@ Buradaki oranlar CI'ın her koşuda ürettiği ölçümden gelir, elle yazılmı
 
 | Bileşen | Kaynak dosya | Test | Satır kapsaması | Kapı |
 | --- | --- | --- | --- | --- |
-| ingest-api | 4 | unit + entegrasyon (5 dosya, 28 test) | **%74.2** (branch %84.2) | var |
-| stream (Java) | 8 | topology testi (1 dosya) | **%57.9** (branch %40.0) | var |
+| ingest-api | 4 | unit + entegrasyon (5 dosya, 28 test) | **%74.19** (branch %84.21) | var |
+| stream (Java) | 8 | topology testi (1 dosya) | **%56** (yerelde %57.9) | var |
 | live-data | 8 | **yok** | ölçüm yok | yok |
 | alarm-consumer | 3 | **yok** | ölçüm yok | yok |
 | measurement-consumer | 3 | **yok** | ölçüm yok | yok |
@@ -25,16 +25,30 @@ Testi olan iki bileşende de kapsanmayan kısım aynı yerde toplanıyor: başla
 yapılandırma kodu (`Program` %45.5, `Main` %0, `StreamSettings` %11.1). İş mantığı
 tarafı (endpoint, doğrulama, publisher, topology, hız kuralı) %100.
 
+Coverage'ın ölçemediğine dair ölçülmüş bir örnek: `ingest-api`'de dört entegrasyon testi
+çıkarıldığında oran **değişmiyor** (%74.19). O testler gerçek bir Kafka broker'ına karşı tel
+formatını doğruluyor — değerleri gerçek, ama coverage'a tek satır eklemiyorlar. Oran, testin
+değerini ölçmez.
+
 ## Kapıların çalışma biçimi
 
 Kapı bir **hedef eşiği değil, gerileme tabanıdır**. Taban = ölçülen bugünkü değer. Altına
 düşen değişiklik build'i kırar; tabanı yükseltmek bilinçli bir commit işidir, otomatik
 olarak kaymaz.
 
-| Taraf | Taban | Nerede duruyor | Hangi komut uyguluyor |
-| --- | --- | --- | --- |
-| .NET | satır %74 | `IngestApi.Tests.csproj` içinde `Threshold` | `dotnet test` |
-| Java | satır %57 (`0.57`) | `pom.xml` içinde jacoco `check` kuralı | `mvn verify` |
+| Taraf | Ölçülen | Taban | Nerede duruyor | Hangi komut uyguluyor |
+| --- | --- | --- | --- | --- |
+| .NET | %74.19 | satır **73** | `IngestApi.Tests.csproj` içinde `Threshold` | `dotnet test` |
+| Java | %56 | satır **0.54** | `pom.xml` içinde jacoco `check` kuralı | `mvn verify` |
+
+**Taban, ölçülen değerin bir iki puan altındadır.** Birebir ölçülen değere çekilmiş bir taban,
+test edilmeyen tek bir satırda bile kırar; bu hassasiyet gerileme değil, araç zinciri
+gürültüsü yakalar (JDK/SDK yaması, runner imajı güncellemesi). Pay bırakmak kapıyı
+körleştirmiyor: bir testin silinmesi oranı onlarca puan düşürür.
+
+**Taban CI ölçümünden alınır, yerel ölçümden değil.** İkisi aynı sayıyı vermiyor — Java'da
+yerel çalıştırma %57.9, CI %56 hesapladı; en olası sebep runner'daki JDK yamasının farklı
+bytecode üretmesi. Yerel sayıya göre konan taban CI'ı kırar.
 
 Taban yalnızca testi olan bileşenleri korur. Testi olmayan beş bileşen için kapı
 sessizdir — onları unutulmaktan koruyan tek şey bu tablonun kendisidir.

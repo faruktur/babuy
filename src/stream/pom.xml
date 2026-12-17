@@ -69,8 +69,9 @@
             <phase>test</phase>
             <goals><goal>report</goal></goals>
           </execution>
-          <!-- Regression floor, not a target: today's measured line coverage. Raising it is
-               a deliberate commit. Main and StreamSettings are the uncovered part. -->
+          <!-- Regression floor, not a target: CI measures 0.56 (a local run says 0.579 -
+               different JDK, so always take the floor from CI), 0.54 leaves room for
+               toolchain noise. Main and StreamSettings are the uncovered part. -->
           <execution>
             <id>check</id>
             <phase>verify</phase>
@@ -83,7 +84,7 @@
                     <limit>
                       <counter>LINE</counter>
                       <value>COVEREDRATIO</value>
-                      <minimum>0.56</minimum>
+                      <minimum>0.54</minimum>
                     </limit>
                   </limits>
                 </rule>

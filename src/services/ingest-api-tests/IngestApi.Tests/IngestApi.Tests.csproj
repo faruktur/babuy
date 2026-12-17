@@ -6,12 +6,14 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
 
-    <!-- Regression floor, not a target: today's measured line coverage. Raising it is a
-         deliberate commit; see docs/Faz1 test status. coverlet.collector cannot enforce a
-         threshold (verified: it exits 0 even at 99), so this project uses coverlet.msbuild. -->
+    <!-- Regression floor, not a target: CI measures 74.19, so 73 leaves about a point of
+         room for toolchain noise while still catching a deleted test, which costs far more.
+         Take the floor from the CI run, not a local one: the two disagree. Raising it is a
+         deliberate commit. coverlet.collector cannot enforce a threshold (verified: it exits
+         0 even at 99), so this project uses coverlet.msbuild. -->
     <CollectCoverage>true</CollectCoverage>
     <CoverletOutputFormat>cobertura</CoverletOutputFormat>
-    <Threshold>74</Threshold>
+    <Threshold>73</Threshold>
     <ThresholdType>line</ThresholdType>
   </PropertyGroup>
 

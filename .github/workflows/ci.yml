@@ -58,3 +58,43 @@ jobs:
       # No ng test step: the project has no spec files, so there is nothing to run.
       - run: npm run build
         working-directory: web
+
+  # Images build on every change so a broken Dockerfile is caught on the PR, but only main
+  # publishes: a tag per PR commit would fill the registry with images nobody pulls.
+  # needs: an image must never be published from a commit whose tests failed.
+  # shortcut: no layer cache, so every run rebuilds from scratch. Add one when the wall
+  # clock starts to hurt; the seven builds run in parallel, so today it does not.
+  images:
+    runs-on: ubuntu-latest
+    needs: [dotnet, java, web]
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      # One broken Dockerfile should not hide the state of the other six.
+      fail-fast: false
+      matrix:
+        include:
+          - name: ingest-api
+            context: src/services/ingest-api
+          - name: measurement-consumer
+            context: src/services/measurement-consumer
+          - name: alarm-consumer
+            context: src/services/alarm-consumer
+          - name: alarm-stream
+            context: src/stream
+          - name: live-data
+            context: src/services/live-data
+          - name: api-gateway
+            context: src/services/api-gateway
+          - name: web
+            context: web
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build image
+        run: docker build -t ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:${{ github.sha }} ${{ matrix.context }}
+      - name: Push image
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          docker push ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:${{ github.sha }}

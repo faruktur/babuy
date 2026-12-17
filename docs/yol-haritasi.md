@@ -75,11 +75,14 @@ sırayla ilerleyeceğini gösteren kaba liste. Mimari doküman seti değildir; p
 
 Her şeyin üstüne kurulacağı taban; servis eklemeden önce.
 
-- [ ] **CI pipeline** — Her PR'da build ve test çalışsın, kırık kod main'e girmesin.
-- [ ] **Test piramidinin iskeleti** — Unit, mimari ve entegrasyon testleri için çalışan bir zemin.
-- [ ] **Kalite kapısı** — Coverage ve statik analiz eşiği, PR'ı geçirmeyen somut bir kural.
-- [ ] **Image registry** — Image'ların tag'lenip yayınlandığı yer, deployment'ın ön koşulu.
-- [ ] **Branch ve commit disiplini** — Branch stratejisi, PR şablonu, conventional commit.
+- [X] **CI pipeline** — Her PR'da build ve test çalışsın, kırık kod main'e girmesin.
+- [X] **Test piramidinin iskeleti** — Unit ve entegrasyon testleri CI'da koşuyor. Mimari
+      testler yapılmadı; yeni test kodu gerektirdiği için Faz 4'e kaldı.
+- [X] **Kalite kapısı** — Coverage için eşik değil **gerileme tabanı**: ölçülen bugünkü
+      değerin altına düşen PR kırılır, tabanı yükseltmek bilinçli bir commit işidir. Testi
+      olmayan bileşenlerde kapı sessizdir. Statik analiz yapılmadı.
+- [X] **Image registry** — Image'ların tag'lenip yayınlandığı yer, deployment'ın ön koşulu.
+- [X] **Branch ve commit disiplini** — Branch stratejisi, PR şablonu, conventional commit.
 
 ### Faz 2 — Ölçüm ve gözlemlenebilirlik
 
@@ -108,6 +111,9 @@ Yeni domain servisleri gelmeden önce; yoksa aynı borç beş serviste birden ç
 - [ ] **Event sözleşmesi versiyonlama** — Mesaj formatı değişince tüketicilerin kırılmaması.
 - [ ] **Retention ve compression** — Günde yüzlerce GB biriken verinin saklama kararı.
 - [ ] **Hata senaryosu testleri** — Broker veya DB düşünce sistemin ne yaptığının ölçülmesi.
+- [ ] **Test açıklarının kapatılması** `(+)` — Faz 1'de testi olmayan beş bileşen ve atlanan
+      mimari testler. Coverage kapısı o bileşenlerde sessiz olduğu için borç kendiliğinden
+      görünmez.
 
 ### Faz 5 — Domain genişlemesi
 

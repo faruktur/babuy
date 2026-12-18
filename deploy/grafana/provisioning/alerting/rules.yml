@@ -1,0 +1,209 @@
+apiVersion: 1
+
+# Group A rules only: these read a binary condition, not a tuned number, so they need no load
+# test baseline. The only threshold here comes from the requirement itself (the live path
+# budget); error rate percentages, latency budgets and absolute lag limits wait for the
+# baseline. No notification target in this phase — state is visible in Grafana and nowhere else.
+groups:
+  - orgId: 1
+    name: akis
+    folder: Sistem
+    interval: 1m
+    rules:
+      # The service list is deliberately hardcoded: a liveness alarm has to be told what is
+      # supposed to be alive, otherwise a component that never starts looks the same as one
+      # that was never expected. Each term keeps its own job label, so one rule fires one
+      # instance per dead component.
+      - uid: component-silent
+        title: Bileşen sustu
+        condition: C
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: Bileşen 2 dakikadır metrik göndermiyor. Push modelinde `up` metriği olmadığı için yaşam sinyali runtime metriğinin varlığıdır; yoksa süreç de yok sayılır.
+        labels:
+          signal: durum
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              editorMode: code
+              expr: >-
+                absent_over_time(dotnet_process_memory_working_set_bytes{job="api-gateway"}[5m])
+                or absent_over_time(dotnet_process_memory_working_set_bytes{job="ingest-api"}[5m])
+                or absent_over_time(dotnet_process_memory_working_set_bytes{job="measurement-consumer"}[5m])
+                or absent_over_time(dotnet_process_memory_working_set_bytes{job="alarm-consumer"}[5m])
+                or absent_over_time(dotnet_process_memory_working_set_bytes{job="live-data"}[5m])
+                or absent_over_time(jvm_memory_used_bytes{job="alarm-stream"}[5m])
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+
+      # Ratio of two counters, not an absolute rate: whatever the incoming volume is, nothing
+      # arriving in the database while requests keep coming means the chain is broken behind
+      # the broker. A dead consumer is the silence rule's job, not this one's.
+      - uid: flow-stalled
+        title: Akış durdu
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: Ingest Kafka'ya yazmaya devam ediyor ama veritabanına satır düşmüyor. Zincir broker'dan sonra kopmuş demektir.
+        labels:
+          signal: akış
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              editorMode: code
+              expr: >-
+                (sum(rate(measurements_published_total{topic="vehicle-measurements"}[5m])) > 0)
+                and (sum(rate(measurements_stored_total[5m])) == 0)
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+
+      # The slope, not the value: a large but steady lag is a backlog being worked off, while a
+      # small lag that keeps climbing is a consumer losing the race. Only the second one is an
+      # incident, and telling them apart needs no baseline. The 15m `for` carries the noise.
+      - uid: lag-growing
+        title: Lag büyüyor
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: Consumer lag 15 dakikadır artıyor. Mutlak değeri değil eğimi okunuyor; tüketici üretim hızına yetişemiyor.
+        labels:
+          signal: akış
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 1800
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              editorMode: code
+              expr: sum by (consumergroup) (deriv(kafka_consumergroup_lag[15m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+
+      # Presence, not a percentage: 5xx only. An invalid measurement is answered with 202 and
+      # routed to its own topic, so a 4xx here is a malformed caller, not a broken service.
+      - uid: server-errors
+        title: Sunucu hatası var
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: Servis 5 dakikadır 5xx dönüyor. Oran eşiği baseline bekliyor; bu kural yalnızca hatanın varlığını söyler.
+        labels:
+          signal: durum
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              editorMode: code
+              expr: sum by (job) (rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m]))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+
+      # The one threshold in this file that is a number, because the number is not ours: it
+      # comes from the requirement. Split by feed, since the publish window makes the position
+      # path slower than the alarm path by design and a merged histogram would hide that.
+      - uid: live-path-delay
+        title: Canlı yol gecikmesi bütçeyi aştı
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: Mesajın gelişinden arayüze ulaşmasına kadar geçen sürenin p95'i 5 saniyeyi aştı. Düşen konum sayacına birlikte bakılmalı; veri düşerken bu metrik iyileşmiş görünür.
+        labels:
+          signal: SLI
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              editorMode: code
+              expr: histogram_quantile(0.95, sum by (le, feed) (rate(live_path_delay_seconds_bucket[5m])))
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [5]

@@ -39,33 +39,33 @@
 
 | Metrik                           | Tip          | Etiketler          | Sinyal             | Durum | Tüketici                                                                |
 | -------------------------------- | ------------ | ------------------ | ------------------ | ----- | ------------------------------------------------------------------------ |
-| `http.server.request.duration` | histogram    | route, status code | durum, akış, SLI | var   | giren istek paneli; api-gateway satırı: istek oranı, hata oranı, p95 |
-| .NET runtime metrikleri          | gauge/sayaç | —                 | durum, kaynak      | var   | yaşam sinyali paneli, çalışma belleği paneli                        |
+| `http.server.request.duration` | histogram    | route, status code | durum, akış, SLI | var   | giren istek paneli; api-gateway satırı: istek oranı, hata oranı, p95; sunucu hatası alarmı |
+| .NET runtime metrikleri          | gauge/sayaç | —                 | durum, kaynak      | var   | yaşam sinyali paneli, çalışma belleği paneli, bileşen sustu alarmı |
 
 ## ingest-api
 
 | Metrik                           | Tip          | Etiketler          | Sinyal             | Durum | Tüketici                                                               |
 | -------------------------------- | ------------ | ------------------ | ------------------ | ----- | ----------------------------------------------------------------------- |
-| `http.server.request.duration` | histogram    | route, status code | durum, akış, SLI | var   | giren istek paneli; ingest-api satırı: istek oranı, hata oranı, p95 |
-| `measurements.published`       | sayaç       | topic              | akış             | var   | Kafka'ya yazılan ölçüm paneli                                       |
+| `http.server.request.duration` | histogram    | route, status code | durum, akış, SLI | var   | giren istek paneli; ingest-api satırı: istek oranı, hata oranı, p95; sunucu hatası alarmı |
+| `measurements.published`       | sayaç       | topic              | akış             | var   | Kafka'ya yazılan ölçüm paneli, akış durdu alarmı |
 | `measurements.device.delay`    | histogram    | —                 | veri kalitesi      | var   | —                                                                      |
-| .NET runtime metrikleri          | gauge/sayaç | —                 | durum, kaynak      | var   | yaşam sinyali paneli, çalışma belleği paneli                       |
+| .NET runtime metrikleri          | gauge/sayaç | —                 | durum, kaynak      | var   | yaşam sinyali paneli, çalışma belleği paneli, bileşen sustu alarmı |
 
 ## measurement-consumer
 
 | Metrik                           | Tip          | Etiketler      | Sinyal         | Durum  | Tüketici                     |
 | -------------------------------- | ------------ | -------------- | -------------- | ------ | ----------------------------- |
-| `measurements.stored`          | sayaç       | —             | akış         | var    | veritabanına yazılan paneli |
+| `measurements.stored`          | sayaç       | —             | akış         | var    | veritabanına yazılan paneli, akış durdu alarmı |
 | Saklama gecikmesi                | histogram    | —             | akış         | öneri | depolama kolu gecikme paneli  |
 | Yinelenen kayıt                 | sayaç       | —             | akış         | öneri | yinelenen kayıt paneli       |
 | `db.client.operation.duration` | histogram    | işlem, sonuç | akış, kaynak | öneri | DB yazma süresi paneli       |
-| .NET runtime metrikleri          | gauge/sayaç | —             | durum, kaynak  | var    | -                             |
+| .NET runtime metrikleri          | gauge/sayaç | —             | durum, kaynak  | var    | bileşen sustu alarmı |
 
 ## alarm-stream
 
 | Metrik                   | Tip          | Etiketler     | Sinyal        | Durum  | Tüketici                                |
 | ------------------------ | ------------ | ------------- | ------------- | ------ | ---------------------------------------- |
-| JVM runtime metrikleri   | gauge/sayaç | —            | durum, kaynak | var    | yaşam sinyali paneli, JVM bellek paneli |
+| JVM runtime metrikleri   | gauge/sayaç | —            | durum, kaynak | var    | yaşam sinyali paneli, JVM bellek paneli, bileşen sustu alarmı |
 | Kafka istemci metrikleri | gauge/sayaç | topic, client | akış        | var    | —                                       |
 | Üretilen alarm sayısı | sayaç       | kural         | akış        | öneri | alarm üretim paneli                     |
 | Rebalance sayısı       | sayaç       | —            | durum         | öneri | stream kararsızlık alarmı             |
@@ -76,24 +76,24 @@
 | -------------------------------- | ------------ | -------------- | -------------- | ------ | ---------------------------------------------------- |
 | `alarms.stored`                | sayaç       | —             | akış         | var    | veritabanına yazılan paneli; yazılan alarm paneli |
 | `db.client.operation.duration` | histogram    | işlem, sonuç | akış, kaynak | öneri | DB yazma süresi paneli                              |
-| .NET runtime metrikleri          | gauge/sayaç | —             | durum, kaynak  | var    | -                                                    |
+| .NET runtime metrikleri          | gauge/sayaç | —             | durum, kaynak  | var    | bileşen sustu alarmı |
 
 ## live-data
 
 | Metrik                           | Tip          | Etiketler          | Sinyal        | Durum  | Tüketici                      |
 | -------------------------------- | ------------ | ------------------ | ------------- | ------ | ------------------------------ |
-| `http.server.request.duration` | histogram    | route, status code | durum         | var    | —                             |
-| `live.path.delay`              | histogram    | feed               | akış, SLI   | var    | canlı yol gecikmesi panelleri |
+| `http.server.request.duration` | histogram    | route, status code | durum         | var    | sunucu hatası alarmı |
+| `live.path.delay`              | histogram    | feed               | akış, SLI   | var    | canlı yol gecikmesi panelleri, canlı yol gecikmesi alarmı |
 | `live.positions.dropped`       | sayaç       | —                 | akış        | var    | düşen konum panelleri        |
 | Açık bağlantı sayısı       | gauge        | —                 | durum, akış | öneri | canlı bağlantı paneli       |
 | Arayüze gönderilen mesaj       | sayaç       | tür               | akış, SLI   | öneri | uçtan uca akış paneli       |
-| .NET runtime metrikleri          | gauge/sayaç | —                 | durum, kaynak | var    | -                              |
+| .NET runtime metrikleri          | gauge/sayaç | —                 | durum, kaynak | var    | bileşen sustu alarmı |
 
 ## Altyapı
 
 | Metrik                                | Tip    | Etiketler              | Sinyal | Durum  | Tüketici                                                             |
 | ------------------------------------- | ------ | ---------------------- | ------ | ------ | --------------------------------------------------------------------- |
-| Consumer lag                          | gauge  | grup, topic, partition | akış | var    | consumer lag paneli, partition kırılımı paneli, stream lag paneli |
+| Consumer lag                          | gauge  | grup, topic, partition | akış | var    | consumer lag paneli, partition kırılımı paneli, stream lag paneli, lag büyüyor alarmı |
 | Topic'e yazma/okuma oranı            | sayaç | topic                  | akış | öneri | akış paneli                                                         |
 | Veritabanı bağlantı ve disk durumu | gauge  | —                     | kaynak | öneri | kaynak paneli                                                         |
 

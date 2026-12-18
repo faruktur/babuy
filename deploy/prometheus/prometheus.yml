@@ -1,8 +1,12 @@
 global:
   scrape_interval: 15s
 
-# Nothing to scrape: the app pushes metrics over OTLP.
-scrape_configs: []
+# The services push their own metrics over OTLP; only consumer lag is pulled, because the
+# brokers hold it and no client reports it.
+scrape_configs:
+  - job_name: kafka
+    static_configs:
+      - targets: ["kafka-exporter:9308"]
 
 storage:
   tsdb:

@@ -13,18 +13,20 @@ public static class IngestEndpoints
     private static async Task<IResult> Ingest(
         Measurement measurement,
         MeasurementPublisher publisher,
+        HttpContext context,
         CancellationToken ct)
     {
+        var ingestionTime = IngestionTime.Of(context);
 
         var errors = measurement.Validate().ToArray();
 
         if (errors.Length > 0)
         {
-            await publisher.PublishInvalidAsync(measurement, errors, ct);
+            await publisher.PublishInvalidAsync(measurement, errors, ingestionTime, ct);
             return Results.BadRequest(new { errors });
         }
 
-        await publisher.PublishValidAsync(measurement, ct);
+        await publisher.PublishValidAsync(measurement, ingestionTime, ct);
         return Results.Accepted();
     }
 }

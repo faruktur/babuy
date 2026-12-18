@@ -35,6 +35,9 @@ if (metricsEndpoint is not null)
     builder.Services.AddOpenTelemetry()
         .ConfigureResource(resource => resource.AddService("alarm-consumer"))
         .WithMetrics(metrics => metrics
+            // Liveness signal: a push-only pipeline has no `up` metric, so these keep
+            // flowing for as long as the process does.
+            .AddRuntimeInstrumentation()
             .AddMeter(AlarmStore.MeterName)
             .AddOtlpExporter(otlp =>
             {

@@ -129,9 +129,21 @@ services:
       INPUT_TOPIC: vehicle-measurements
       OUTPUT_TOPIC: vehicle-alarms
       SPEED_LIMIT: "120"
+      # The agent reads these; unlike the .NET exporter it honours the per-signal variables.
+      OTEL_SERVICE_NAME: alarm-stream
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://prometheus:9090/api/v1/otlp/v1/metrics
+      OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://loki:3100/otlp/v1/logs
+      # Tracing arrives in its own step; until then the agent would export to nowhere.
+      OTEL_TRACES_EXPORTER: none
+      OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
       kafka-init:
         condition: service_completed_successfully
+      prometheus:
+        condition: service_started
+      loki:
+        condition: service_started
 
   # Second consumer group on vehicle-alarms: this one only writes rows.
   alarm-consumer:
@@ -198,8 +210,13 @@ services:
     environment:
       # appsettings.json points at localhost for running outside compose.
       ReverseProxy__Clusters__ingest-api__Destinations__d1__Address: http://ingest-api:8080/
+      Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
+      Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
+      OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
       - ingest-api
+      - prometheus
+      - loki
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/live"]
       interval: 10s
@@ -247,6 +264,17 @@ services:
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
     depends_on:
       - kafka
+
+  # Consumer lag has no other source: the brokers know it, the clients do not report it.
+  # This is the one component Prometheus scrapes; everything else pushes over OTLP.
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.9.0
+    container_name: kafka-exporter
+    command:
+      - --kafka.server=kafka:9092
+    depends_on:
+      kafka:
+        condition: service_healthy
 
   prometheus:
     image: prom/prometheus:v3.5.0

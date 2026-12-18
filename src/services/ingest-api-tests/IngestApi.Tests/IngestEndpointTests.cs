@@ -40,6 +40,22 @@ public class IngestEndpointTests
         Assert.Contains("\"vehicleId\"", message.Value);
     }
 
+    // The stamp has to come from the middleware's arrival time, not from the device's own
+    // measurement time, which here is a fixed date in the past.
+    [Fact]
+    public async Task Post_ValidMeasurement_StampsRecordWithArrivalTime()
+    {
+        using var factory = new IngestAppFactory();
+        var before = DateTimeOffset.UtcNow;
+
+        await factory.CreateClient().PostAsJsonAsync("/api/ingest", ValidMeasurement());
+
+        var (_, message) = Assert.Single(factory.Published);
+        var stamped = DateTimeOffset.FromUnixTimeMilliseconds(message.Timestamp.UnixTimestampMs);
+
+        Assert.InRange(stamped, before.AddSeconds(-1), DateTimeOffset.UtcNow.AddSeconds(1));
+    }
+
     [Fact]
     public async Task Post_InvalidMeasurement_Returns400WithFieldNames()
     {

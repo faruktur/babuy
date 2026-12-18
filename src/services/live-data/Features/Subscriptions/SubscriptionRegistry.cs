@@ -33,7 +33,14 @@ public sealed class Subscription(
 
     public void Offer(PositionItem item)
     {
-        lock (gate) pendingPositions[item.VehicleId] = item;
+        lock (gate)
+        {
+            // The replaced measurement is never sent, so it never reaches the latency
+            // histogram either; counting it here is what keeps that histogram honest.
+            if (pendingPositions.ContainsKey(item.VehicleId)) LiveMetrics.CountDroppedPosition();
+
+            pendingPositions[item.VehicleId] = item;
+        }
     }
 
     public void Offer(AlarmItem item)

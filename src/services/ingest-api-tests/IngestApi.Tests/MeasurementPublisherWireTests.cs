@@ -55,7 +55,7 @@ public class MeasurementPublisherWireTests(KafkaFixture kafka) : IClassFixture<K
         using var producer = CreateProducer();
         var publisher = new MeasurementPublisher(producer);
 
-        await publisher.PublishValidAsync(Measurement("veh-arrives"), CancellationToken.None);
+        await publisher.PublishValidAsync(Measurement("veh-arrives"), DateTimeOffset.UtcNow, CancellationToken.None);
 
         var message = ConsumeByKey(ValidTopic, "veh-arrives");
         Assert.NotNull(message.Value);
@@ -67,7 +67,7 @@ public class MeasurementPublisherWireTests(KafkaFixture kafka) : IClassFixture<K
         using var producer = CreateProducer();
         var publisher = new MeasurementPublisher(producer);
 
-        await publisher.PublishValidAsync(Measurement("veh-contract"), CancellationToken.None);
+        await publisher.PublishValidAsync(Measurement("veh-contract"), DateTimeOffset.UtcNow, CancellationToken.None);
 
         var message = ConsumeByKey(ValidTopic, "veh-contract");
         var json = JsonDocument.Parse(message.Value).RootElement;
@@ -86,7 +86,7 @@ public class MeasurementPublisherWireTests(KafkaFixture kafka) : IClassFixture<K
         var publisher = new MeasurementPublisher(producer);
 
         await publisher.PublishInvalidAsync(
-            Measurement("veh-invalid"), ["Lat", "Speed"], CancellationToken.None);
+            Measurement("veh-invalid"), ["Lat", "Speed"], DateTimeOffset.UtcNow, CancellationToken.None);
 
         var message = ConsumeByKey(InvalidTopic, "veh-invalid");
 
@@ -104,10 +104,29 @@ public class MeasurementPublisherWireTests(KafkaFixture kafka) : IClassFixture<K
             MeasurementTime = DateTimeOffset.Parse("2026-12-08T13:00:00+03:00")
         };
 
-        await publisher.PublishValidAsync(measurement, CancellationToken.None);
+        await publisher.PublishValidAsync(measurement, DateTimeOffset.UtcNow, CancellationToken.None);
 
         var message = ConsumeByKey(ValidTopic, "veh-offset");
 
         Assert.Contains("+03:00", message.Value);
+    }
+
+    // What no mock can show: the broker leaves the producer's stamp alone. It only does so
+    // while the topic keeps message.timestamp.type at CreateTime -- LogAppendTime would
+    // overwrite it with the broker's clock and the live path latency would be measured from
+    // the wrong moment.
+    [Fact]
+    public async Task PublishValidAsync_BrokerKeepsIngestionTimeOnTheRecord()
+    {
+        using var producer = CreateProducer();
+        var publisher = new MeasurementPublisher(producer);
+        var ingestionTime = DateTimeOffset.UtcNow;
+
+        await publisher.PublishValidAsync(Measurement("veh-stamp"), ingestionTime, CancellationToken.None);
+
+        var message = ConsumeByKey(ValidTopic, "veh-stamp");
+
+        Assert.Equal(TimestampType.CreateTime, message.Timestamp.Type);
+        Assert.Equal(ingestionTime.ToUnixTimeMilliseconds(), message.Timestamp.UnixTimestampMs);
     }
 }

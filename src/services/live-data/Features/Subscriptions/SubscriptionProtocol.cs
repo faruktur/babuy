@@ -20,7 +20,14 @@ public record PositionItem(
     double Lon,
     double Speed,
     DateTimeOffset MeasurementTime
-);
+)
+{
+    // Taken from the Kafka record, not from the topic's JSON, and kept out of what goes to the
+    // client: it exists so the socket writer can measure how long the message took to get
+    // there. Null on snapshot items, which are read from the database and have no arrival time.
+    [JsonIgnore]
+    public DateTimeOffset? IngestionTime { get; init; }
+}
 
 // VehicleId + MeasurementTime + Type is the deduplication key: an alarm that also appeared in
 // the snapshot is recognisable by it.
@@ -32,7 +39,12 @@ public record AlarmItem(
     double Threshold,
     double Lat,
     double Lon
-);
+)
+{
+    // As on PositionItem: carried for the latency measurement, never serialised.
+    [JsonIgnore]
+    public DateTimeOffset? IngestionTime { get; init; }
+}
 
 // snapshot or delta. Seq is only on alarm deltas; position has nothing to detect a gap with
 // and nothing to do about one.

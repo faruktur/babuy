@@ -36,7 +36,13 @@ public sealed class MeasurementFeed(
                     var item = JsonSerializer.Deserialize<PositionItem>(
                         result.Message.Value, JsonSerializerOptions.Web)!;
 
-                    registry.Publish(item);
+                    // The record timestamp is the moment ingest took the request; it travels
+                    // with the message so the latency can be measured at the socket write.
+                    registry.Publish(item with
+                    {
+                        IngestionTime = DateTimeOffset.FromUnixTimeMilliseconds(
+                            result.Message.Timestamp.UnixTimestampMs)
+                    });
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

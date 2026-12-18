@@ -30,6 +30,9 @@ if (metricsEndpoint is not null)
         .ConfigureResource(resource => resource.AddService("ingest-api"))
         .WithMetrics(metrics => metrics
             .AddAspNetCoreInstrumentation()
+            // Liveness signal: a push-only pipeline has no `up` metric, so these keep
+            // flowing for as long as the process does.
+            .AddRuntimeInstrumentation()
             .AddMeter(MeasurementPublisher.MeterName)
             .AddOtlpExporter(otlp =>
             {
@@ -53,6 +56,9 @@ if (logsEndpoint is not null)
 }
 
 var app = builder.Build();
+
+// First in the pipeline: every later step is inside the window it opens.
+app.UseIngestionTime();
 
 // Liveness: process is up. Readiness: ready to take traffic.
 // Both are static for now; a Kafka connectivity probe belongs to readiness.

@@ -51,6 +51,10 @@ if (metricsEndpoint is not null)
         .ConfigureResource(resource => resource.AddService("live-data"))
         .WithMetrics(metrics => metrics
             .AddAspNetCoreInstrumentation()
+            // Liveness signal: a push-only pipeline has no `up` metric, so these keep
+            // flowing for as long as the process does.
+            .AddRuntimeInstrumentation()
+            .AddMeter(LiveMetrics.MeterName)
             .AddOtlpExporter(otlp =>
             {
                 otlp.Endpoint = new Uri(metricsEndpoint);

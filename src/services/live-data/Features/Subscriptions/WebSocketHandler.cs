@@ -192,11 +192,32 @@ public sealed class WebSocketHandler(
             {
                 var bytes = JsonSerializer.SerializeToUtf8Bytes(message, JsonSerializerOptions.Web);
                 await socket.SendAsync(bytes, WebSocketMessageType.Text, endOfMessage: true, ct);
+
+                RecordDelivered(message);
             }
         }
         catch (Exception ex) when (ex is OperationCanceledException or WebSocketException)
         {
             // The client went away; the read loop ends on the same event.
+        }
+    }
+
+    // One observation per item, not per message: a position delta carries many vehicles, each
+    // with its own arrival time, and a single sample would hide the spread. Snapshot items come
+    // from the database and have no arrival time, so they fall out here.
+    private static void RecordDelivered(Outbound message)
+    {
+        foreach (var item in message.Items)
+        {
+            switch (item)
+            {
+                case PositionItem { IngestionTime: { } arrived }:
+                    LiveMetrics.RecordDelay(arrived, LiveMetrics.Position);
+                    break;
+                case AlarmItem { IngestionTime: { } arrived }:
+                    LiveMetrics.RecordDelay(arrived, LiveMetrics.Alarm);
+                    break;
+            }
         }
     }
 

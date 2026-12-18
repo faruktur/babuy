@@ -19,19 +19,34 @@ public sealed class MeasurementPublisher(IProducer<string, string> producer)
     private static readonly Counter<long> Published =
         Meter.CreateCounter<long>("measurements.published", description: "Measurements written to Kafka.");
 
-    public Task PublishValidAsync(Measurement measurement, CancellationToken ct) =>
-        PublishAsync(ValidTopic, measurement, null, ct);
+    // Data quality, not performance: how far behind the device's own clock is by the time its
+    // message arrives. Carries network time and device clock drift together.
+    private static readonly Histogram<double> DeviceDelay =
+        Meter.CreateHistogram<double>(
+            "measurements.device.delay",
+            unit: "s",
+            description: "Seconds between the device's measurement time and its arrival here.");
 
-    public Task PublishInvalidAsync(Measurement measurement, IEnumerable<string> errors, CancellationToken ct) =>
-        PublishAsync(InvalidTopic, measurement, string.Join(',', errors), ct);
+    public Task PublishValidAsync(Measurement measurement, DateTimeOffset ingestionTime, CancellationToken ct) =>
+        PublishAsync(ValidTopic, measurement, null, ingestionTime, ct);
 
-    private async Task PublishAsync(string topic, Measurement measurement, string? errors, CancellationToken ct)
+    public Task PublishInvalidAsync(
+        Measurement measurement, IEnumerable<string> errors, DateTimeOffset ingestionTime, CancellationToken ct) =>
+        PublishAsync(InvalidTopic, measurement, string.Join(',', errors), ingestionTime, ct);
+
+    private async Task PublishAsync(
+        string topic, Measurement measurement, string? errors, DateTimeOffset ingestionTime, CancellationToken ct)
     {
         var message = new Message<string, string>
         {
             Key = measurement.VehicleId ?? string.Empty,
             // Web defaults: camelCase on the wire, matching what the endpoint accepts.
-            Value = JsonSerializer.Serialize(measurement, JsonSerializerOptions.Web)
+            Value = JsonSerializer.Serialize(measurement, JsonSerializerOptions.Web),
+            // The arrival moment reaches every consumer on the record itself, so the live path
+            // latency can be measured without adding a field to the payload. Kept only because
+            // the topics leave message.timestamp.type at CreateTime; LogAppendTime would have
+            // the broker overwrite this with its own clock.
+            Timestamp = new Timestamp(ingestionTime.ToUnixTimeMilliseconds(), TimestampType.CreateTime)
         };
 
         if (errors is not null)
@@ -44,5 +59,15 @@ public sealed class MeasurementPublisher(IProducer<string, string> producer)
         await producer.ProduceAsync(topic, message, ct);
 
         Published.Add(1, new KeyValuePair<string, object?>("topic", topic));
+
+        // shortcut: a device clock running ahead produces a negative delay, which a histogram
+        // cannot hold; such a message is left out instead of counted. Revisit when this metric
+        // gets a consumer and the share of skewed clocks matters.
+        if (measurement.MeasurementTime is { } measuredAt)
+        {
+            var delay = (ingestionTime - measuredAt).TotalSeconds;
+
+            if (delay >= 0) DeviceDelay.Record(delay);
+        }
     }
 }

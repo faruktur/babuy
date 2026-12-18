@@ -57,12 +57,32 @@ kullanılmaz.
 
 **Neden:** Metrik, bakılmadığı sürece disk maliyetidir.
 
-**Kapsam:** Mevcut `ingest-api` dashboard'unun deseniyle, bileşen başına ayrı dosya yerine
-tek sistem dashboard'u ve bileşen başına bir satır (row). Beş ayrı dosya bakım maliyeti
-üretir; gerekçe çıkarsa sonra bölünür.
+**Kapsam:** Bileşen başına ayrı dosya yerine tek dashboard, bileşen başına bir satır (row).
+Hedef her şeyi tek ekrana sığdırmak değil, **tek platformdan izleyebilmek**; tek dosyayla
+başlamak bugün en ucuzu, ihtiyaç çıkarsa bölünür. Dashboard maliyeti düşük olduğu için bu
+karar geri alınabilir.
 
-**Bitti sayılma ölçütü:** Tek ekrandan akışın tamamı okunabiliyor: giren istek, Kafka'ya
-yazılan, işlenen, DB'ye yazılan, arayüze gönderilen.
+**Panel listesinin kaynağı envanterdir.** Panel uydurulmaz: envanterin tüketici sütunu ne
+diyorsa panel odur, ve yalnızca `var` durumundaki metrikler panel alır. Tüketicisi bilerek
+boş bırakılmış metrik panel almaz.
+
+**Bitti sayılma ölçütü:** Akışın tamamı tek satırdan okunabiliyor — giren istek, Kafka'ya
+yazılan, işlenen, veritabanına yazılan, arayüze gönderilen — ve altı bileşenin tamamında veri
+görünüyor.
+
+**Zorunlu komşuluk:** Canlı yol gecikmesi ile düşen konum sayacı aynı satırda, yan yana durur.
+Gecikme tek başına okunursa sistem veri düşürürken grafik iyileşmiş görünür.
+
+**Yapılanlar:** Tek dashboard kuruldu: akış ve yaşam sinyali satırı açık, altı bileşen satırı
+ile altyapı ve log satırları kapalı. Eski `ingest-api` dashboard'u kaldırıldı, panelleri yeni
+dashboard'a taşındı; provisioning sağlayıcısının adı tek dashboard'u temsil etmeyecek şekilde
+nötrleştirildi. Log paneli şimdilik tüm servisleri tek panelde gösteriyor — nasıl bölüneceği
+kullanıldıktan sonra belli olacak, o yüzden bir kural olarak yazılmadı.
+
+**Doğrulanmamış:** Hiçbir panel çalışan sistemde görülmedi. İki varsayıma bağlılar: Prometheus'un
+OTLP ile gelen metriklerde servis adını `job` etiketine çevirdiği, ve .NET ile JVM runtime
+metriklerinin beklenen adlarla indiği. Varsayım tutmazsa düzeltme tek dosyada ad değişikliği.
+Aynı kalkış Adım 1'in devredilmiş doğrulamasını da kapatır.
 
 ### Adım 3 — Alarm kuralları
 

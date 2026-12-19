@@ -164,6 +164,26 @@ gateway, ingest, Kafka, stream, consumer ve canlı veri servisi aynı trace içi
 
 **ADR:** Trace backend seçimi, Kafka üzerinden bağlam taşıma yöntemi ve örnekleme oranı.
 
+**Yapılanlar:** Tempo compose'a girdi ve Grafana'ya datasource olarak tanımlandı. Beş .NET
+servisinde tracing açıldı, Java agent'ın kapalı duran trace çıkışı açıldı. Kafka üzerinden
+bağlam taşıma elle yazıldı: bir üretim ve dört tüketim noktası. İstemci tarafı kapsam dışı
+bırakıldı, trace gateway'de başlıyor. Örnekleme anahtarı kondu ve oran bugün 1.0; yük
+testinden önce düşürülecek tek yer burası.
+
+Canlı veri servisinde HTTP enstrümantasyonu bilerek açılmadı: tek rotası WebSocket olduğu
+için bağlantı boyunca süren tek bir span üretirdi. Trace bu serviste Kafka tüketim span'inde
+bitiyor; sokete yazma adımı gecikme histogramının işi olarak kalıyor.
+
+Yazarken bir kusur çıktı ve testle yakalandı: varsayılan propagator, SDK kurulmadan noop
+olduğu için başlık sessizce boş kalıyordu. W3C propagator'ı sabitlendi, böylece başlığın
+yazılması kurulum sırasına bağlı olmaktan çıktı.
+
+**Doğrulanmamış:** Hiçbir trace çalışan sistemde görülmedi. En kırılgan nokta gateway ile
+ingest arası: gateway'in trace bağlamını aktarıp aktarmadığı görülmeden bilinmiyor.
+Aktarmıyorsa zincir ilk adımda ikiye bölünür ve gateway ayrı bir trace olarak kalır.
+Tüketici tarafındaki bağlam çıkarma kodunun testi yok; o üç bileşende hiç test projesi
+bulunmuyor.
+
 #### Yük testine hazırlık
 
 Ayrı bir adım değil, yukarıdaki iki adımın çıktısı. Adım 5'e girmeden önce doğru olması

@@ -62,6 +62,10 @@ services:
       # Prometheus and Loki each take OTLP over HTTP on their own path.
       Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
       Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
+      Otlp__TracesEndpoint: http://tempo:4318/v1/traces
+      # The load test turns this down; at today's volume every request is kept.
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: "1.0"
       # 60s default leaves a short dashboard window nearly empty.
       OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
@@ -70,6 +74,8 @@ services:
       prometheus:
         condition: service_started
       loki:
+        condition: service_started
+      tempo:
         condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/live"]
@@ -107,6 +113,7 @@ services:
       ConnectionStrings__Measurements: Host=timescaledb;Database=measurements;Username=postgres;Password=postgres
       Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
       Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
+      Otlp__TracesEndpoint: http://tempo:4318/v1/traces
       OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
       kafka-init:
@@ -117,6 +124,8 @@ services:
       prometheus:
         condition: service_started
       loki:
+        condition: service_started
+      tempo:
         condition: service_started
 
   # Reads measurements, applies the alarm rules, writes alarms.
@@ -134,8 +143,7 @@ services:
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
       OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://prometheus:9090/api/v1/otlp/v1/metrics
       OTEL_EXPORTER_OTLP_LOGS_ENDPOINT: http://loki:3100/otlp/v1/logs
-      # Tracing arrives in its own step; until then the agent would export to nowhere.
-      OTEL_TRACES_EXPORTER: none
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://tempo:4318/v1/traces
       OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
       kafka-init:
@@ -143,6 +151,8 @@ services:
       prometheus:
         condition: service_started
       loki:
+        condition: service_started
+      tempo:
         condition: service_started
 
   # Second consumer group on vehicle-alarms: this one only writes rows.
@@ -155,6 +165,7 @@ services:
       ConnectionStrings__Measurements: Host=timescaledb;Database=measurements;Username=postgres;Password=postgres
       Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
       Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
+      Otlp__TracesEndpoint: http://tempo:4318/v1/traces
       OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
       kafka-init:
@@ -165,6 +176,8 @@ services:
       prometheus:
         condition: service_started
       loki:
+        condition: service_started
+      tempo:
         condition: service_started
 
   # Distribution layer: WebSocket subscriptions, snapshot from the read models, deltas from
@@ -183,6 +196,7 @@ services:
       ConnectionStrings__Measurements: Host=timescaledb;Database=measurements;Username=postgres;Password=postgres
       Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
       Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
+      Otlp__TracesEndpoint: http://tempo:4318/v1/traces
       OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
       kafka-init:
@@ -193,6 +207,8 @@ services:
       prometheus:
         condition: service_started
       loki:
+        condition: service_started
+      tempo:
         condition: service_started
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/live"]
@@ -212,11 +228,16 @@ services:
       ReverseProxy__Clusters__ingest-api__Destinations__d1__Address: http://ingest-api:8080/
       Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
       Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
+      Otlp__TracesEndpoint: http://tempo:4318/v1/traces
+      # The load test turns this down; at today's volume every request is kept.
+      OTEL_TRACES_SAMPLER: parentbased_traceidratio
+      OTEL_TRACES_SAMPLER_ARG: "1.0"
       OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
       - ingest-api
       - prometheus
       - loki
+      - tempo
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/live"]
       interval: 10s
@@ -293,6 +314,17 @@ services:
     ports:
       - "3100:3100"
 
+  tempo:
+    image: grafana/tempo:2.8.2
+    container_name: tempo
+    command:
+      - -config.file=/etc/tempo.yaml
+    ports:
+      - "3200:3200"
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo-data:/var/tempo
+
   grafana:
     image: grafana/grafana:12.1.0
     container_name: grafana
@@ -309,7 +341,9 @@ services:
     depends_on:
       - prometheus
       - loki
+      - tempo
 
 volumes:
   kafka-data:
+  tempo-data:
   timescale-data:

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Confluent.Kafka;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +29,10 @@ public sealed class AlarmFeed(
             while (!ct.IsCancellationRequested)
             {
                 var result = consumer.Consume(ct);
+
+                // Rejoins the trace the producer opened; the link travelled in the headers.
+                using var activity = KafkaTracing.Source.StartActivity(
+                    $"{Topic} process", ActivityKind.Consumer, KafkaTracing.ParentOf(result.Message.Headers));
 
                 try
                 {

@@ -1,0 +1,43 @@
+server:
+  http_listen_port: 3200
+
+# Grafana opens a gRPC stream for TraceQL searches against the same port. Without this it
+# gets an HTTP/1.1 answer to a gRPC handshake and every search reports a failure.
+stream_over_http_enabled: true
+
+# Only the HTTP receiver: every service here already speaks OTLP over http/protobuf for
+# metrics and logs, so traces take the same road and no second protocol enters the system.
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        http:
+          endpoint: 0.0.0.0:4318
+
+storage:
+  trace:
+    backend: local
+    local:
+      path: /var/tempo/blocks
+    wal:
+      path: /var/tempo/wal
+
+# Grafana's trace pages ask Tempo to compute rates and error counts over recent traces, and
+# answer with an error unless a generator is running. Only the local-blocks processor is on:
+# it answers those queries from the traces it already holds. The processors that would push
+# span metrics into Prometheus stay off, because rates and errors already have a real source
+# there and a second one would disagree with the first.
+metrics_generator:
+  processor:
+    local_blocks:
+      filter_server_spans: false
+      flush_to_storage: true
+  storage:
+    path: /var/tempo/generator/wal
+  traces_storage:
+    path: /var/tempo/generator/traces
+
+overrides:
+  defaults:
+    metrics_generator:
+      processors: [local-blocks]

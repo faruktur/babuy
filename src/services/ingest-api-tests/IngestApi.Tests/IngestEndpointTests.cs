@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
@@ -54,6 +55,33 @@ public class IngestEndpointTests
         var stamped = DateTimeOffset.FromUnixTimeMilliseconds(message.Timestamp.UnixTimestampMs);
 
         Assert.InRange(stamped, before.AddSeconds(-1), DateTimeOffset.UtcNow.AddSeconds(1));
+    }
+
+    // The header is the only thing that keeps one request in one trace across the broker:
+    // Confluent.Kafka writes nothing of its own, so losing this silently splits the pipeline
+    // into disconnected traces.
+    [Fact]
+    public async Task Post_ValidMeasurement_CarriesTraceContextInHeaders()
+    {
+        // No listener means no activity, and then there is nothing to inject.
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == KafkaTracing.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
+                ActivitySamplingResult.AllDataAndRecorded
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        using var factory = new IngestAppFactory();
+
+        await factory.CreateClient().PostAsJsonAsync("/api/ingest", ValidMeasurement());
+
+        var (_, message) = Assert.Single(factory.Published);
+        var traceparent = IngestAppFactory.HeaderValue(message, "traceparent");
+
+        Assert.NotNull(traceparent);
+        Assert.True(ActivityContext.TryParse(traceparent, null, out var context));
+        Assert.NotEqual(default, context.TraceId);
     }
 
     [Fact]

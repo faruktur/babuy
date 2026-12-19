@@ -19,7 +19,19 @@ public static class LiveMetrics
         Meter.CreateHistogram<double>(
             "live.path.delay",
             unit: "s",
-            description: "Seconds between a measurement arriving at ingest and reaching a client.");
+            description: "Seconds between a measurement arriving at ingest and reaching a client.",
+            // 5 is a boundary because the budget is 5 seconds: a quantile can only answer
+            // "are we inside it" if the bucket ends exactly there. The default boundaries put
+            // everything under 5s in one bucket, so p95 reported ~4.75s while the real delay
+            // was a quarter of a second, and the alarm could not fire until the true value
+            // passed 5s by a wide margin. Below the budget the steps follow the two paths:
+            // alarms flush at once and land in the low buckets, positions wait out the publish
+            // window and gather around one second.
+            advice: new InstrumentAdvice<double>
+            {
+                HistogramBucketBoundaries =
+                    [0.025, 0.05, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5, 7.5, 10]
+            });
 
     // The companion the delay histogram needs: a position replaced inside the window is never
     // sent, so it never enters the histogram. Without this counter the delay improves while the

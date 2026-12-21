@@ -29,10 +29,15 @@ yani yavaş bir istemcide mesajlar kuyrukta bekliyor.
 | Akış ayrımı | Konum ve alarm ayrı etiketlenir | Tek histogram: yayım penceresi alarm gecikmesini de yüksek gösterir, iki farklı tasarım tek sayıda erir |
 | Düşen kaydın sayılması | Gecikme histogramının yanına düşen konum sayacı | Yalnızca gecikme: pencere içinde yerine yenisi gelen konum hiç gönderilmediği için histograma da girmez; yük arttıkça daha çok mesaj düşer, kalanlar daha taze olur ve **metrik sistem bozulurken iyileşir** |
 | Tarayıcı render'ı | Kapsam dışı | Ölçmek tarayıcı tarafında ayrı bir telemetri altyapısı gerektirir; soketten sonrası yerel ve hedef bütçenin yanında milisaniye mertebesinde |
+| Kova sınırları | Elle verilir; **5 saniye sınırın kendisidir**, altında yayım penceresine göre kademelenir | Varsayılan kovalar: 0–5 saniye aralığı tek kova olduğu için p95, gerçek gecikme 0,25 saniyeyken ~4,75 saniye gösteriyordu. Bütçe alarmı da bu yüzden pratikte tetiklenemiyordu |
 | Bağımsız doğrulama | Canary bileşeni, isteği kendi atıp sonucu kendi alarak tek saatle ölçer | Yalnızca servis içi ölçüme güvenmek: iki sürecin saatini çıkarıyor, dağıtık kurulumda saat kayması doğrudan sayıya giriyor |
 
 ## Bedel
 
+- Kova sınırları sabitlendiği için **değiştirmek ucuz değil.** Sınırlar değişince eski ve yeni
+  seriler bir süre yan yana durur; iki farklı kova düzeni aynı sorguda toplandığında histogram
+  tutarsız olur ve yüzdelik dilim sorgusu sayı yerine `nan` döner. Eski örnekler bayatlayana
+  kadar panel ve alarm okunmaz durumda kalır.
 - Ölçüm **topic ayarına bağımlı hale geldi.** Kayıt damgası yalnızca `message.timestamp.type`
   `CreateTime` kaldığı sürece producer'ın yazdığı değeri korur; `LogAppendTime`'a çevrilirse
   broker damgayı kendi saatiyle ezer ve başlangıç anı sessizce kayar. Topic'ler as-code

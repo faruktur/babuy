@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Text;
 using System.Text.Json;
@@ -37,6 +38,10 @@ public sealed class MeasurementPublisher(IProducer<string, string> producer)
     private async Task PublishAsync(
         string topic, Measurement measurement, string? errors, DateTimeOffset ingestionTime, CancellationToken ct)
     {
+        // Its own span, because the broker acknowledgement is inside the caller's wait and
+        // belongs on the timeline. It is also the context the consumers will attach to.
+        using var activity = KafkaTracing.Source.StartActivity($"{topic} publish", ActivityKind.Producer);
+
         var message = new Message<string, string>
         {
             Key = measurement.VehicleId ?? string.Empty,
@@ -52,6 +57,14 @@ public sealed class MeasurementPublisher(IProducer<string, string> producer)
         if (errors is not null)
         {
             message.Headers = new Headers { { "validation-errors", Encoding.UTF8.GetBytes(errors) } };
+        }
+
+        // The one place the trace crosses the broker. Current rather than the span above, so
+        // the headers still carry the incoming request when this source has no listener.
+        if (Activity.Current is { } current)
+        {
+            message.Headers ??= new Headers();
+            KafkaTracing.Inject(current, message.Headers);
         }
 
         // Awaited: the response is only sent once the broker acknowledges, and the counter

@@ -4,6 +4,7 @@ using OpenTelemetry.Exporter;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +24,7 @@ builder.Services.AddSingleton<MeasurementPublisher>();
 // so each endpoint is set here. Absent config means no telemetry: tests push nothing.
 var metricsEndpoint = builder.Configuration["Otlp:MetricsEndpoint"];
 var logsEndpoint = builder.Configuration["Otlp:LogsEndpoint"];
+var tracesEndpoint = builder.Configuration["Otlp:TracesEndpoint"];
 
 if (metricsEndpoint is not null)
 {
@@ -37,6 +39,20 @@ if (metricsEndpoint is not null)
             .AddOtlpExporter(otlp =>
             {
                 otlp.Endpoint = new Uri(metricsEndpoint);
+                otlp.Protocol = OtlpExportProtocol.HttpProtobuf;
+            }));
+}
+
+if (tracesEndpoint is not null)
+{
+    builder.Services.AddOpenTelemetry()
+        .ConfigureResource(resource => resource.AddService("ingest-api"))
+        .WithTracing(tracing => tracing
+            .AddAspNetCoreInstrumentation()
+            .AddSource(KafkaTracing.SourceName)
+            .AddOtlpExporter(otlp =>
+            {
+                otlp.Endpoint = new Uri(tracesEndpoint);
                 otlp.Protocol = OtlpExportProtocol.HttpProtobuf;
             }));
 }

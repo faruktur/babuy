@@ -1,5 +1,42 @@
 # Metrik Envanteri
 
+## Kurallar
+
+1. **Tüketicisi olmayan metrik envantere girmez.** Her satırın bir panel, alarm kuralı veya
+   SLI karşılığı olmalı; "ileride lazım olur" gerekçe sayılmaz. Tek istisna bilinçli kabul
+   edilmiş boşluktur: tüketici sütunu boş kalır.
+2. **Araç kimliği asla etiket olmaz.** Etiket, değer sayısı sınırlı şeyler içindir: topic,
+   servis, sonuç durumu. Araç bazlı soru veritabanının işidir.
+3. **İsimlendirme OpenTelemetry semantic convention'a uyar.** Karşılığı olan bir convention
+   varsa kendi ad uydurulmaz.
+4. **Birim ada yazılır.** Süre ölçen metrik saniye cinsindendir: convention'da karşılığı
+   varsa `.duration`, yoksa `.delay`.
+5. **Kod adı ile sorgu adı ayrıdır.** Kodda nokta ile yazılan ad Prometheus tarafında alt
+   çizgiye döner, sayaçlara `_total` eki gelir. Envanter kod adını yazar.
+
+## Canlı yolun sınırları
+
+NFR-3'ün ölçüldüğü yol **veritabanından geçmez**: canlı veri servisi Kafka'yı doğrudan
+dinler, depolama ayrı bir koldur.
+
+```
+istek → gateway → ingest → Kafka → canlı veri servisi → WebSocket → tarayıcı
+                             └→ depolama kolu (bu yolun dışında)
+```
+
+- **Başlangıç:** `ingestionTime` — ingest servisinin isteği aldığı an, sunucu saatinden.
+- **Bitiş:** mesajın istemci soketine yazıldığı an. Okuma anında değil soket anında ölçülür;
+  aksi halde yayım penceresi ve yavaş istemciden doğan bekleyiş kapsam dışı kalırdı.
+- **Kapsam dışı:** soketten sonraki tarayıcı render'ı.
+
+**Konum ile alarm aynı değildir.** Alarm geldiği anda gönderilir, konum ise istemcinin
+istediği yayım penceresi kadar biriktirilir (varsayılan 1 sn, taban 100 ms). Konumun
+gecikmesi tasarımı gereği alarmdan yüksektir; akış türü etiketi bu yüzden zorunludur.
+
+**Biriktirme sırasında eskiyen konum düşürülür** ve histograma hiç girmez. Düşen konum
+sayacı olmadan gecikme metriği yanıltıcıdır: yük arttıkça daha çok mesaj düşer, kalanlar
+tazeleşir ve metrik **sistem bozulurken iyileşir**. İki panel bu yüzden yan yana durur.
+
 ## Sinyal sözlüğü
 
 | Sinyal     | Cevapladığı soru                                              |

@@ -1,6 +1,9 @@
 # ADR-012: Distributed Tracing
 
 - **Durum:** Kabul edildi
+- **Sonraki not:** Örnekleme oranı 1.0 olarak kalıyor. Karar tablosundaki oran, yük testinden önce düşürülmek
+  üzere konmuştu; yük testi ertelendiği için oran bilinçli olarak yerinde bırakıldı. Düşürme
+  kararı, ölçümün kendisinin yük ürettiği tespit edildiğinde verilecek.
 
 ## Bağlam
 

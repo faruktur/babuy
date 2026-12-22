@@ -1,6 +1,9 @@
 # ADR-011: Alarm Kurallarının Yeri ve Eşik Disiplini
 
 - **Durum:** Kabul edildi
+- **Sonraki not:** Grup B süresiz ertelendi. Karar tablosundaki "yük testi baseline'ından sonra" kaydının
+  dayanağı kalmadı: yük testi de ertelendi. Bugün yürürlükte olan yalnızca Grup A'dır; hata
+  oranı yüzdesi, gecikme bütçeleri, mutlak lag sınırı ve düşen konum eşiği için alarm yok.
 
 ## Bağlam
 

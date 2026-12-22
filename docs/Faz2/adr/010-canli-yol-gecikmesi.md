@@ -1,6 +1,10 @@
 # ADR-010: Canlı Yol Gecikmesinin Ölçümü
 
 - **Durum:** Kabul edildi
+- **Sonraki not:** Bu kararın "bağımsız doğrulama" ayağı karşılıksız kaldı: doğrulamayı yapacak canary
+  bileşeni faz kapanışında ertelendi. Ölçüm iki ayrı sürecin saatini çıkarmaya devam ediyor
+  ve bunu sınayan bir şey yok. Tek makinede sorun değil; servisler ayrı düğümlere dağıldığında
+  saat kayması doğrudan ölçülen süreye karışır ve fark edilmez.
 
 ## Bağlam
 

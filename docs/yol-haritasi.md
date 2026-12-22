@@ -77,10 +77,10 @@ Her şeyin üstüne kurulacağı taban; servis eklemeden önce.
 
 - [X] **CI pipeline** — Her PR'da build ve test çalışsın, kırık kod main'e girmesin.
 - [X] **Test piramidinin iskeleti** — Unit ve entegrasyon testleri CI'da koşuyor. Mimari
-      testler yapılmadı; yeni test kodu gerektirdiği için Faz 4'e kaldı.
+  testler yapılmadı; yeni test kodu gerektirdiği için Faz 4'e kaldı.
 - [X] **Kalite kapısı** — Coverage için eşik değil **gerileme tabanı**: ölçülen bugünkü
-      değerin altına düşen PR kırılır, tabanı yükseltmek bilinçli bir commit işidir. Testi
-      olmayan bileşenlerde kapı sessizdir. Statik analiz yapılmadı.
+  değerin altına düşen PR kırılır, tabanı yükseltmek bilinçli bir commit işidir. Testi
+  olmayan bileşenlerde kapı sessizdir. Statik analiz yapılmadı.
 - [X] **Image registry** — Image'ların tag'lenip yayınlandığı yer, deployment'ın ön koşulu.
 - [X] **Branch ve commit disiplini** — Branch stratejisi, PR şablonu, conventional commit.
 
@@ -88,12 +88,23 @@ Her şeyin üstüne kurulacağı taban; servis eklemeden önce.
 
 "Mimari kararların doğrulanabilmesi" hedefinin tam karşılığı bu faz.
 
-- [ ] **Servise özel metrik ve alarm** — Her servisin kendi sağlık göstergesi ve eşiği.
-- [ ] **Distributed tracing** — Ingest'ten arayüze kadar tek bir isteğin izlenebilmesi.
+- [X] **Servise özel metrik ve alarm** — Her servisin kendi sağlık göstergesi ve eşiği.
+      Altı bileşen de metrik gönderiyor, envanter açıldı, tek sistem dashboard'u ve beş alarm
+      kuralı kuruldu. Eşik gerektiren alarmlar yazılmadı: dayanacakları baseline ertelendi.
+- [X] **Distributed tracing** — Ingest'ten arayüze kadar tek bir isteğin izlenebilmesi.
+      Zincir gateway'den canlı veri servisine kadar tek trace olarak çalışıyor. İstemci tarafı
+      kapsam dışı bırakıldı; ölçüm yalnızca backend uçları arasında.
 - [ ] **SLO tanımları** — NFR'lerin iddia olmaktan çıkıp ölçülen hedeflere dönüşmesi.
+      **Ertelendi:** ölçülmüş değer olmadan yazılacak SLO, ölçülmemiş NFR'nin ad değiştirmiş
+      hali olurdu.
 - [ ] **Yük testi baseline** — Mevcut sistemin gerçekte nereye kadar dayandığının sayısı.
+      **Ertelendi:** tek makinede compose ile ölçülen sayı, mimari hakkında değil o makine
+      hakkında bilgi verir. Ürün veri ve mimari olarak olgunlaşıp ayrı bir ortam tahsis
+      edildikten sonra ele alınacak; hedef faz kararlaştırılmadı.
 - [ ] **Canary service** — Akışın uçtan uca çalıştığını sürekli kontrol eden küçük servis.
+      **Ertelendi**, yük testiyle birlikte.
 - [ ] **Simülasyon podları** — Tanımlı senaryoları sürekli besleyen veri kaynakları.
+      **Ertelendi**, yük testiyle birlikte.
 
 ### Faz 3 — Deployment olgunluğu
 
@@ -112,8 +123,8 @@ Yeni domain servisleri gelmeden önce; yoksa aynı borç beş serviste birden ç
 - [ ] **Retention ve compression** — Günde yüzlerce GB biriken verinin saklama kararı.
 - [ ] **Hata senaryosu testleri** — Broker veya DB düşünce sistemin ne yaptığının ölçülmesi.
 - [ ] **Test açıklarının kapatılması** `(+)` — Faz 1'de testi olmayan beş bileşen ve atlanan
-      mimari testler. Coverage kapısı o bileşenlerde sessiz olduğu için borç kendiliğinden
-      görünmez.
+  mimari testler. Coverage kapısı o bileşenlerde sessiz olduğu için borç kendiliğinden
+  görünmez.
 
 ### Faz 5 — Domain genişlemesi
 

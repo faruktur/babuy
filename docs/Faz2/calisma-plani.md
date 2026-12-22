@@ -41,9 +41,10 @@ NFR tablosunda performans hedefleri "Ölçülmedi" durumunda. Bu fazın asıl bo
 **Bitti sayılma ölçütü:** Altı bileşenin tamamından Grafana'da veri görünüyor ve envanterde
 `eksik` durumunda satır kalmamış.
 
-**Durum:** Kod tarafı yazıldı, envanterde `eksik` satır kalmadı. Çalışan sistemde doğrulama
-yapılmadı: altı bileşenin de Grafana'da göründüğü ve Java agent'ın Kafka Streams metriklerini
-kapsadığı henüz gözle sınanmadı. Adım bu doğrulama yapılmadan kapanmış sayılmaz.
+**Durum:** Tamam. Envanterde `eksik` satır kalmadı ve altı bileşenin tamamından Grafana'da
+veri göründüğü çalışan sistemde doğrulandı. Java agent'ın Kafka Streams'e özgü metrikleri ne
+kadar kapsadığı hâlâ açık; stream satırı bu yüzden JVM belleği ve broker'dan okunan lag ile
+kuruldu.
 
 **ADR:** Yaşam sinyalinin runtime instrumentation ile üretilmesi (push modelinde `up` metriği
 yoktur), metrik toplamada push ve scrape'in birlikte yürütülmesi, etiket kardinalite kuralı,
@@ -79,10 +80,10 @@ dashboard'a taşındı; provisioning sağlayıcısının adı tek dashboard'u te
 nötrleştirildi. Log paneli şimdilik tüm servisleri tek panelde gösteriyor — nasıl bölüneceği
 kullanıldıktan sonra belli olacak, o yüzden bir kural olarak yazılmadı.
 
-**Doğrulanmamış:** Hiçbir panel çalışan sistemde görülmedi. İki varsayıma bağlılar: Prometheus'un
-OTLP ile gelen metriklerde servis adını `job` etiketine çevirdiği, ve .NET ile JVM runtime
-metriklerinin beklenen adlarla indiği. Varsayım tutmazsa düzeltme tek dosyada ad değişikliği.
-Aynı kalkış Adım 1'in devredilmiş doğrulamasını da kapatır.
+**Doğrulandı:** Paneller çalışan sistemde görüldü. Dayandıkları iki varsayım da doğru çıktı:
+Prometheus OTLP ile gelen servis adını `job` etiketine çeviriyor ve runtime metrikleri beklenen
+adlarla iniyor. Akış panellerinin veri göstermesi sisteme trafik basılmasına bağlı; durağan
+sistemde boş görünmeleri arıza değil.
 
 ### Adım 3 — Alarm kuralları
 
@@ -125,12 +126,13 @@ servis elle durdurulduğunda bileşen sustu kuralı tetikleniyor.
 Provisioning klasörünün tamamı zaten mount edildiği için compose değişmedi, yeni servis
 eklenmedi. Yaşam sinyali kuralında beklenen bileşen listesi açıkça yazılı; her bileşen kendi
 etiketini koruduğu için tek kural, sönen bileşen başına bir alarm üretiyor. Grup B'nin
-kuralları yazılmadı, eşikleri yük testi baseline'ını bekliyor.
+kuralları yazılmadı ve faz kapanışında süresiz ertelendi: eşiklerin dayanacağı baseline, yük
+testiyle birlikte ileri bir tarihe kaldı.
 
-**Doğrulanmamış:** Kuralların Grafana tarafından yüklendiği ve tetiklendiği çalışan sistemde
-görülmedi. Beş sorgunun PromQL sözdizimi `promtool` ile doğrulandı, ancak sorguların gerçek
-veri üzerinde beklenen sonucu döndürmesi aynı kalkışa bağlı. Alarm bildirimi bu fazda yok,
-dolayısıyla tetiklenen kural yalnızca arayüzde görünür.
+**Kısmen doğrulandı:** Beş kuralın Grafana tarafından yüklendiği çalışan sistemde görüldü ve
+PromQL sözdizimleri `promtool` ile doğrulandı. Bir kuralın gerçekten tetiklendiği **görülmedi**:
+bunun için bir bileşeni durdurmak veya akışı kesmek gerekiyordu, yapılmadı. Bildirim hedefi
+olmadığı için tetiklenen kural zaten yalnızca arayüzde görünür.
 
 ### Adım 4 — Distributed tracing
 
@@ -178,26 +180,14 @@ Yazarken bir kusur çıktı ve testle yakalandı: varsayılan propagator, SDK ku
 olduğu için başlık sessizce boş kalıyordu. W3C propagator'ı sabitlendi, böylece başlığın
 yazılması kurulum sırasına bağlı olmaktan çıktı.
 
-**Doğrulanmamış:** Hiçbir trace çalışan sistemde görülmedi. En kırılgan nokta gateway ile
-ingest arası: gateway'in trace bağlamını aktarıp aktarmadığı görülmeden bilinmiyor.
-Aktarmıyorsa zincir ilk adımda ikiye bölünür ve gateway ayrı bir trace olarak kalır.
-Tüketici tarafındaki bağlam çıkarma kodunun testi yok; o üç bileşende hiç test projesi
-bulunmuyor.
-
-#### Yük testine hazırlık
-
-Ayrı bir adım değil, yukarıdaki iki adımın çıktısı. Adım 5'e girmeden önce doğru olması
-gerekenler:
-
-| Hazırlık | Neden |
-| --- | --- |
-| Grup A alarmları çalışıyor | Test bir şeyi kırdığında haber verecek olan bunlar |
-| Trace uçtan uca bağlı | Yavaşlayan adımın hangisi olduğu başka türlü bilinemez |
-| Örnekleme oranı ayarlı | Aksi halde ölçüm aracı darboğazın kendisi olur |
-| Sağlık yoklaması gürültüsü biliniyor | Üç servise düzenli aralıkla istek gidiyor; istek grafiğinde bu, cihaz trafiği olmayan sabit bir taban üretir |
-| Yük üreteci var | Mevcut simülasyon scripti sıralı istek atar, yük üretemez; gerçek yük aracı Adım 5'in kendi işidir |
+**Doğrulandı:** Tek bir isteğin trace'i çalışan sistemde tek parça görüldü — dokuz span,
+kopuk parent yok, kök span gateway. En kırılgan görülen nokta da kapandı: gateway trace
+bağlamını ingest'e aktarıyor. Tüketici tarafındaki bağlam çıkarma kodunun birim testi yok; o üç
+bileşende hiç test projesi bulunmuyor.
 
 ### Adım 5 — Yük testi ve baseline
+
+**Ertelendi.** Tek makinede compose ile ölçülen sayı mimari hakkında değil o makine hakkında bilgi verir; broker, iki veritabanı, altı servis ve yük aracı aynı CPU'yu paylaşırken çıkan kırılma noktası laptopun kırılma noktasıdır. Ürün veri ve mimari olarak olgunlaştıktan ve ayrı bir ortam tahsis edildikten sonra ele alınacak. Hedef faz kararlaştırılmadı.
 
 **Neden:** NFR-1 ve NFR-3 ölçülmeden hedef değil iddiadır.
 
@@ -211,6 +201,8 @@ gerçek sayılar.
 
 ### Adım 6 — SLO tanımları
 
+**Ertelendi.** Adımın kendi gerekçesi erteleme sebebi oldu: ölçülmeden yazılan SLO, ölçülmemiş NFR'nin ad değiştirmiş halidir. Yük testi ertelendiği için türetilecek ölçülmüş değer de yok. Gereksinimden türetmek mümkündü ama o, adımın reddettiği şeyin ta kendisi olurdu.
+
 **Neden:** Ölçülmeden yazılan SLO, ölçülmemiş NFR'nin ad değiştirmiş halidir. Bu yüzden
 yük testinden sonraya alındı.
 
@@ -218,6 +210,8 @@ yük testinden sonraya alındı.
 hata bütçesi ve ölçen sorgu üçlüsüne dönüşmesi. Her SLI'ın envanterde bir karşılığı olmalı.
 
 ### Adım 7 — Canary ve simülasyon (tek bileşen)
+
+**Ertelendi.** Yük testiyle birlikte ele alınacak; sürekli veri basmanın karşılığı, ölçülecek bir yük senaryosu olduğunda doğuyor.
 
 **Neden:** Yol haritası bunları iki madde olarak yazmıştı; ikisi de aynı işi yapıyor —
 sisteme tanımlı veri basmak ve çıktının geldiğini doğrulamak. Ayrı iki bileşen, aynı mantığın
@@ -239,6 +233,11 @@ söyleyip söylemediğini gösterir.
 **Kapsam:** Faz boyunca yazılan ADR'ların gözden geçirilmesi, gereksinim ve kapasite
 dokümanlarının güncel hale getirilmesi, faz bitiş raporu.
 
+**Yapılanlar:** Beş ADR gözden geçirildi; erteleme sonrası dayanağını yitiren üçüne durum notu
+düşüldü. Faz bitiş raporu yazıldı, yol haritasında fazın maddeleri işaretlendi ve ertelenenlerin
+gerekçeleri kayda geçti. Gereksinim ve kapasite dokümanlarında yapılacak bir şey çıkmadı: bu
+fazda yeni gereksinim tanımlanmadı ve kapasite sayısı üretilmedi — üreteceği adım ertelendi.
+
 ---
 
 ## Sıraya dair notlar
@@ -249,6 +248,9 @@ dokümanlarının güncel hale getirilmesi, faz bitiş raporu.
    derdi, "nerede" demezdi; ölçüm ikinci kez tekrarlanırdı.
 3. **Canary ve simülasyon tek bileşendir.** İkiye bölme kararı, bölmeyi gerektiren somut bir
    ihtiyaç çıkınca verilir.
+4. **Yukarıdaki üç not karşılıksız kaldı.** Sıraladıkları üç adım da ertelendiği için bu
+   gerekçeler uygulanmadı; planın o günkü muhakemesinin kaydı olarak duruyorlar. Erteleme
+   kararı sıralamayı değil, sıralanacak işin kendisini ortadan kaldırdı.
 
 ---
 

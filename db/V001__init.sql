@@ -1,4 +1,3 @@
--- Runs once, when the data volume is empty.
 create extension if not exists timescaledb;
 
 create table measurements (

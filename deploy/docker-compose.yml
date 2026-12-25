@@ -94,15 +94,33 @@ services:
       POSTGRES_PASSWORD: postgres
     volumes:
       - timescale-data:/var/lib/postgresql/data
-      # Runs only on an empty volume.
-      - ../db/001-init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
-      - ../db/002-alarms.sql:/docker-entrypoint-initdb.d/002-alarms.sql:ro
-      - ../db/003-vehicle-last-position.sql:/docker-entrypoint-initdb.d/003-vehicle-last-position.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d measurements"]
+      # Over TCP: the temporary server of the first start answers only on the unix socket and
+      # would report healthy before the real one accepts connections.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d measurements"]
       interval: 10s
       timeout: 3s
       retries: 5
+
+  # Schema as code: applies the files in db/ that this database has not seen yet.
+  # Runs once, exits; every service that uses the database waits for it to finish.
+  # An applied file is never edited; a change is a new V00N__name.sql.
+  db-migrate:
+    image: flyway/flyway:13.15.0-alpine
+    container_name: db-migrate
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+    command: migrate
+    environment:
+      FLYWAY_URL: jdbc:postgresql://timescaledb:5432/measurements
+      FLYWAY_USER: postgres
+      FLYWAY_PASSWORD: postgres
+      FLYWAY_LOCATIONS: filesystem:/flyway/migrations
+      # Without this a wrong path applies nothing and still exits 0.
+      FLYWAY_FAIL_ON_MISSING_LOCATIONS: "true"
+    volumes:
+      - ../db:/flyway/migrations:ro
 
   measurement-consumer:
     build:
@@ -119,8 +137,8 @@ services:
       kafka-init:
         condition: service_completed_successfully
       # The schema has to exist before the first insert.
-      timescaledb:
-        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
       prometheus:
         condition: service_started
       loki:
@@ -171,8 +189,8 @@ services:
       kafka-init:
         condition: service_completed_successfully
       # The schema has to exist before the first insert.
-      timescaledb:
-        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
       prometheus:
         condition: service_started
       loki:
@@ -202,8 +220,8 @@ services:
       kafka-init:
         condition: service_completed_successfully
       # The read models have to exist before the first snapshot.
-      timescaledb:
-        condition: service_healthy
+      db-migrate:
+        condition: service_completed_successfully
       prometheus:
         condition: service_started
       loki:

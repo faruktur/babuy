@@ -1,5 +1,3 @@
--- Runs once, when the data volume is empty.
-
 -- Read model: one row per vehicle, the position the interface draws on the map.
 -- Kept apart from the raw measurements table so the live path reads one row, not a scan.
 create table vehicle_last_position (

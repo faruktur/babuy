@@ -58,5 +58,6 @@ flowchart TB
 - Gözlemlenebilirlik konteynerleri (prometheus, loki, grafana) ve yerel araçlar (kafka-ui,
   pgadmin) akışın parçası değildir, diyagrama dahil edilmedi.
 - Topic'ler tek seferlik bir `kafka-init` konteyneri tarafından açılır; akışta rol almaz.
+- Şema tek seferlik bir `db-migrate` konteyneri tarafından kurulur ve güncellenir; akışta rol almaz.
 - Bileşen seviyesi (C3) çizilmedi: her konteyner tek bir dikey kesitten ibaret, kutu içinde
   anlatacak ayrı bileşen yapısı yok.

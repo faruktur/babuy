@@ -37,8 +37,8 @@ Kurallar: faz başına en fazla 8 madde, faz atanmamış madde girmez, gerekçe 
 
 ### Faz 3 — Deployment olgunluğu
 
-- [ ] **Migration aracı** — Şema değişikliğinin boş volume'a bağlı olmaktan çıkması.
-- [ ] **Config ve secret yönetimi** — Ortam başına ayrışan, repoya girmeyen yapılandırma.
+- [X] **Migration aracı** — Şema değişikliğinin boş volume'a bağlı olmaktan çıkması.
+- [X] **Config ve secret yönetimi** — Ortam başına ayrışan, repoya girmeyen yapılandırma.
 - [ ] **Kubernetes geçişi** — Helm veya Kustomize; readiness probe, kaynak limitleri, HPA.
 - [ ] **Ortamların sırayla açılması** — Önce dev ve prod benzeri tek hedef, sonra test ve preprod.
 - [ ] **CD + release stratejisi** — Otomatik dağıtım, canary veya blue-green.

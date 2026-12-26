@@ -1,5 +1,3 @@
--- Runs once, when the data volume is empty.
-
 create table alarms (
     vehicle_id       text not null,
     measurement_time timestamptz not null,

@@ -8,9 +8,10 @@ using OpenTelemetry.Trace;
 
 var builder = Host.CreateApplicationBuilder(args);
 
+// No password here: Npgsql reads it from PGPASSWORD.
 builder.Services.AddNpgsqlDataSource(
     builder.Configuration.GetConnectionString("Measurements")
-    ?? "Host=localhost;Port=5432;Database=measurements;Username=postgres;Password=postgres");
+    ?? "Host=localhost;Port=5432;Database=measurements;Username=postgres");
 
 var consumerConfig = new ConsumerConfig
 {

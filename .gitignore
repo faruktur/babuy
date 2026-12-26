@@ -5,6 +5,9 @@
 Thumbs.db
 .DS_Store
 
+# Local secrets
+.env
+
 # .NET
 bin/
 obj/

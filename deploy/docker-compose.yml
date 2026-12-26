@@ -1,3 +1,18 @@
+# The .NET services push all telemetry over OTLP; Prometheus, Loki and Tempo each take it over
+# HTTP on their own path.
+x-otlp: &otlp
+  Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
+  Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
+  Otlp__TracesEndpoint: http://tempo:4318/v1/traces
+  # 60s default leaves a short dashboard window nearly empty.
+  OTEL_METRIC_EXPORT_INTERVAL: 15000
+
+# Address and password apart: the address is config, the password is a secret. Npgsql reads
+# PGPASSWORD on its own.
+x-database: &database
+  ConnectionStrings__Measurements: Host=timescaledb;Database=measurements;Username=postgres
+  PGPASSWORD: ${POSTGRES_PASSWORD:?copy deploy/.env.example to deploy/.env and set it}
+
 services:
   kafka:
     image: apache/kafka:4.0.0
@@ -58,16 +73,11 @@ services:
     ports:
       - "8080:8080"
     environment:
+      <<: *otlp
       Kafka__BootstrapServers: kafka:9092
-      # Prometheus and Loki each take OTLP over HTTP on their own path.
-      Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
-      Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
-      Otlp__TracesEndpoint: http://tempo:4318/v1/traces
       # The load test turns this down; at today's volume every request is kept.
       OTEL_TRACES_SAMPLER: parentbased_traceidratio
       OTEL_TRACES_SAMPLER_ARG: "1.0"
-      # 60s default leaves a short dashboard window nearly empty.
-      OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -91,7 +101,7 @@ services:
       - "5432:5432"
     environment:
       POSTGRES_DB: measurements
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy deploy/.env.example to deploy/.env and set it}
     volumes:
       - timescale-data:/var/lib/postgresql/data
     healthcheck:
@@ -115,7 +125,7 @@ services:
     environment:
       FLYWAY_URL: jdbc:postgresql://timescaledb:5432/measurements
       FLYWAY_USER: postgres
-      FLYWAY_PASSWORD: postgres
+      FLYWAY_PASSWORD: ${POSTGRES_PASSWORD:?copy deploy/.env.example to deploy/.env and set it}
       FLYWAY_LOCATIONS: filesystem:/flyway/migrations
       # Without this a wrong path applies nothing and still exits 0.
       FLYWAY_FAIL_ON_MISSING_LOCATIONS: "true"
@@ -127,12 +137,8 @@ services:
       context: ../src/services/measurement-consumer
     container_name: measurement-consumer
     environment:
+      <<: [*otlp, *database]
       Kafka__BootstrapServers: kafka:9092
-      ConnectionStrings__Measurements: Host=timescaledb;Database=measurements;Username=postgres;Password=postgres
-      Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
-      Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
-      Otlp__TracesEndpoint: http://tempo:4318/v1/traces
-      OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -179,12 +185,8 @@ services:
       context: ../src/services/alarm-consumer
     container_name: alarm-consumer
     environment:
+      <<: [*otlp, *database]
       Kafka__BootstrapServers: kafka:9092
-      ConnectionStrings__Measurements: Host=timescaledb;Database=measurements;Username=postgres;Password=postgres
-      Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
-      Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
-      Otlp__TracesEndpoint: http://tempo:4318/v1/traces
-      OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -210,12 +212,8 @@ services:
     ports:
       - "8082:8080"
     environment:
+      <<: [*otlp, *database]
       Kafka__BootstrapServers: kafka:9092
-      ConnectionStrings__Measurements: Host=timescaledb;Database=measurements;Username=postgres;Password=postgres
-      Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
-      Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
-      Otlp__TracesEndpoint: http://tempo:4318/v1/traces
-      OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -242,15 +240,12 @@ services:
     ports:
       - "8083:8080"
     environment:
+      <<: *otlp
       # appsettings.json points at localhost for running outside compose.
       ReverseProxy__Clusters__ingest-api__Destinations__d1__Address: http://ingest-api:8080/
-      Otlp__MetricsEndpoint: http://prometheus:9090/api/v1/otlp/v1/metrics
-      Otlp__LogsEndpoint: http://loki:3100/otlp/v1/logs
-      Otlp__TracesEndpoint: http://tempo:4318/v1/traces
       # The load test turns this down; at today's volume every request is kept.
       OTEL_TRACES_SAMPLER: parentbased_traceidratio
       OTEL_TRACES_SAMPLER_ARG: "1.0"
-      OTEL_METRIC_EXPORT_INTERVAL: 15000
     depends_on:
       - ingest-api
       - prometheus
@@ -283,7 +278,7 @@ services:
       - "5050:80"
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@example.com
-      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?copy deploy/.env.example to deploy/.env and set it}
       # Local only: no master password prompt.
       PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
     volumes:

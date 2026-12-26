@@ -10,9 +10,10 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddHealthChecks();
 
+// No password here: Npgsql reads it from PGPASSWORD.
 builder.Services.AddNpgsqlDataSource(
     builder.Configuration.GetConnectionString("Measurements")
-    ?? "Host=localhost;Port=5432;Database=measurements;Username=postgres;Password=postgres");
+    ?? "Host=localhost;Port=5432;Database=measurements;Username=postgres");
 
 // Each feed gets its own group, named after the host: this instance reads every partition
 // of its topic, starts at the tip and never commits, so a restart replays nothing to clients.

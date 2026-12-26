@@ -22,7 +22,7 @@ kabul ölçütü değil — hangi hedefin gerçekten ölçüldüğü durum kolon
 | NFR-2 | Dayanıklılık (veri kaybı) | Kabul yanıtı dönen mesaj kaybolmaz. | Broker onayı beklenerek 202 dönülüyor, satır yazıldıktan sonra offset commit ediliyor. Kesinti senaryosu denenmedi. | Tasarımla karşılanıyor |
 | NFR-3 | Performans (uçtan uca) | Mesajın gelişinden arayüzde görünmesine kadar 5 saniyeyi aşmaz. | Canlı veri servisindeki gecikme histogramı; alarm kuralı bu sayıya bağlı. | Ölçülüyor, baseline yok |
 | NFR-4 | Ölçeklenebilirlik | Hedef yük 20.000 msg/s. | Yük testi. | Kesitte hedef değil |
-| NFR-5 | İşletilebilirlik | Sistemin tamamı tek komutla ayağa kalkar. | Boş volume ile `down -v` sonrası tek komutla kalkış; container'lar sağlıklı, şema ve topic'ler oluşmuş, senaryo uçtan uca akıyor. | Ölçüldü |
+| NFR-5 | İşletilebilirlik | Sistemin tamamı tek komutla ayağa kalkar; makine başına bir kez `deploy/.env` doldurulur. | Boş volume ile `down -v` sonrası tek komutla kalkış; container'lar sağlıklı, şema ve topic'ler oluşmuş, senaryo uçtan uca akıyor. | Ölçüldü |
 
 Ölçülmemiş hedef iddiadır. NFR-1 ve NFR-3 için gerçek sayı yük testi yapıldığında çıkar.
 
